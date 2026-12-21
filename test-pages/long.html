@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử dài</title>
+  </head>
+  <body>
+    <h1>長頁面測試</h1>
+    <div id="content"></div>
+    <script>
+      // 2,000 paragraphs of mixed Han, Latin and digits, built before the page finishes loading.
+      const lines = [
+        '我看著他長大，他還是很快樂。',
+        '銀行的行長說：「這件事得好好想想。」',
+        '他為了大家，一直為人民服務。',
+        'Hôm nay 我們學習 Chinese 第 {n} 課。',
+      ];
+      const content = document.getElementById('content');
+      for (let n = 1; n <= 2000; n++) {
+        const p = document.createElement('p');
+        p.textContent = `${n}. ${lines[n % lines.length].replace('{n}', String(n))}`;
+        content.append(p);
+      }
+    </script>
+  </body>
+</html>

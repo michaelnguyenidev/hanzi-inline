@@ -11,6 +11,9 @@
 | `renderers/font.ts` | method A (`font`): Bpmf Huninn forced on the page's text; see [reference/font-method.md](reference/font-method.md) |
 | `renderers/tooltip.ts` | method D (`tooltip`): hover box in a Shadow DOM; see [reference/tooltip-method.md](reference/tooltip-method.md) |
 | `core/throttle.ts`, `core/word.ts` | pure helpers for D: rate limit for `mousemove`, word boundary around a position (`Intl.Segmenter`) |
+| `renderers/ruby-pinyin.ts` | method B1 (`ruby-pinyin`): text nodes replaced by marked `<ruby>`, original `Text` objects restored on disable; see [reference/ruby-pinyin.md](reference/ruby-pinyin.md) |
+| `core/text-nodes.ts` | shared walk for text-replacing methods: eligible Han text nodes, `SKIP_SELECTOR` |
+| `core/batch.ts` | `runInBatches`: time-sliced processing with an injected clock and pause (pure) |
 | `core/unicode-range.ts` | parse CSS `unicode-range` and map text to font chunks (used by `font.ts`) |
 | `core/reading/` | pure reading lookup (`lookup(text)`): traditional to simplified, `pinyin-pro`, override tables, zhuyin; no DOM; see [reference/reading-core.md](reference/reading-core.md) |
 | `wxt.config.ts` | also copies the font chunks and license into the package and passes the chunk list to the renderer at build time |
@@ -18,6 +21,7 @@
 | `entrypoints/popup/` | vanilla popup built from `METHOD_OPTIONS`; writes settings, nothing else |
 | `test-pages/basic.html` | page with hard cases (polyphones, inputs, editable areas, code, dynamic content) for tests and by-hand checks |
 | `test-pages/tooltip.html` | page for method D: hostile page CSS, form fields, code, a tall body to scroll |
+| `test-pages/long.html`, `framework.html` | 2,000 paragraphs; a page that updates its own text nodes on a timer (B1 measurements) |
 
 ## Data flow
 
@@ -38,9 +42,9 @@ with no messaging. Any settings change, even only a reading toggle, is a full di
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), `unicode-range`, `throttle`, `word`, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`).
+- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The font tests are in
-  `font.spec.ts`, the tooltip tests (T1–T7) in `tooltip.spec.ts`. Both save a screenshot to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
+  `font.spec.ts`, B1's in `ruby-pinyin.spec.ts`, the tooltip tests (T1–T7) in `tooltip.spec.ts`; the font and tooltip ones save a screenshot to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
 - `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, plus the font license in the package.

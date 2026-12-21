@@ -31,7 +31,7 @@ character, so a position can never shift.
 
 ## Accuracy
 
-`tests/fixtures/polyphones.json` holds 41 sentences, 50 polyphone answers (Mainland standard, approved by the owner).
+`tests/fixtures/polyphones.json` holds 42 sentences, 56 polyphone answers (Mainland standard, approved by the owner).
 Do not change an answer to fit the library. The unit test prints the score and fails under 84%.
 
 | Lookup | Correct / 50 |
@@ -39,6 +39,8 @@ Do not change an answer to fit the library. The unit test prints the score and f
 | `pinyin-pro` on traditional text | 26 |
 | `opencc-js` tw to cn, then `pinyin-pro` | 42 (84%) |
 | the same plus the rows in `overrides.ts` | 50 |
+
+The table above was measured on the first 41 sentences (50 answers). Sentence 42 (`銀行的行長說：…`, added by B1 for 看著/銀行 on a real page) made `pinyin-pro` answer 行 as `xíng` in 銀行 followed by 行長 in a longer sentence; with the `银行` row all 56 answers are right (55/56 without it).
 
 The fixture is a floor, not proof of 100% on real pages: the override rows were written to fit it.
 

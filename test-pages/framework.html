@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử mô phỏng framework</title>
+  </head>
+  <body>
+    <h1>框架模擬</h1>
+    <!-- Each region updates its own text the way a UI framework does, on a timer. -->
+    <p id="ref"></p>
+    <p id="text-content"></p>
+    <ul id="list"></ul>
+    <p id="probe"></p>
+    <script>
+      const DIGITS = '零一二三四五六七八九';
+      const han = (n) => [...String(n)].map((d) => DIGITS[d]).join('');
+      let tick = 0;
+      const probeErrors = [];
+
+      // 1. Keeps a reference to its Text node and writes nodeValue (React/Vue text updates).
+      const refText = document.createTextNode('');
+      document.getElementById('ref').append(refText);
+      // 2. Replaces the element's text with textContent.
+      const textContent = document.getElementById('text-content');
+      // 3. Re-renders a whole list with replaceChildren.
+      const list = document.getElementById('list');
+      // 4. Keeps a reference to its Text node and moves it with removeChild/appendChild (reconciler moving nodes).
+      const probe = document.getElementById('probe');
+      const probeText = document.createTextNode('');
+      probe.append(probeText);
+
+      const model = () => ({
+        ref: `計數器：第${han(tick)}次`,
+        'text-content': `狀態：已更新${han(tick)}次`,
+        list: [0, 1, 2].map((i) => `項目${han(tick + i)}`).join(''),
+        probe: `移動：第${han(tick)}次`,
+      });
+
+      function render() {
+        const m = model();
+        refText.nodeValue = m.ref;
+        textContent.textContent = m['text-content'];
+        list.replaceChildren(...[0, 1, 2].map((i) => Object.assign(document.createElement('li'), { textContent: `項目${han(tick + i)}` })));
+        // A real framework would not catch this; the page does, so the error is counted instead of stopping the page.
+        try {
+          probe.removeChild(probeText);
+          probeText.nodeValue = m.probe;
+          probe.appendChild(probeText);
+        } catch (error) {
+          probeErrors.push(error.name);
+          probeText.nodeValue = m.probe;
+        }
+      }
+
+      render();
+      setInterval(() => {
+        tick++;
+        render();
+      }, 100);
+
+      // What each region shows now, next to what the page's own model says it should show.
+      window.__framework = () => {
+        const m = model();
+        const shown = {};
+        for (const id of Object.keys(m)) shown[id] = document.getElementById(id).textContent;
+        return { tick, model: m, shown, refConnected: refText.isConnected, probeConnected: probeText.isConnected, probeErrors: [...probeErrors] };
+      };
+    </script>
+  </body>
+</html>

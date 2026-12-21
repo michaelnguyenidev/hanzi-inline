@@ -13,4 +13,5 @@ export const MAINLAND_OVERRIDES: Record<string, string> = {
   有空: 'yǒu kòng',
   藏起来: 'cáng qǐ lái',
   调整: 'tiáo zhěng',
+  银行: 'yín háng',
 };
