@@ -3,9 +3,9 @@ import { badgeText, chooseMethod, expect, markerIds, MARKER, outline, test } fro
 const BLUE = 'rgb(37, 99, 235)';
 const RED = 'rgb(220, 38, 38)';
 
-test('AC2: popup shows 4 radios and 3 toggles, with the defaults (off, only Pinyin)', async ({ openPopup }) => {
+test('AC2: popup shows 5 radios and 3 toggles, with the defaults (off, only Pinyin)', async ({ openPopup }) => {
   const popup = await openPopup();
-  await expect(popup.getByRole('radio')).toHaveCount(4);
+  await expect(popup.getByRole('radio')).toHaveCount(5);
   await expect(popup.getByRole('checkbox')).toHaveCount(3);
   await expect(popup.getByLabel('Tắt')).toBeChecked();
   await expect(popup.getByLabel('Dummy A')).not.toBeChecked();

@@ -4,5 +4,6 @@ Read `architecture.md` first.
 
 - [architecture.md](architecture.md) — parts of the extension, the data flow from popup to page, the renderer contract
 - [reference/font-method.md](reference/font-method.md) — method A: how the font is loaded, what it cannot do, what was measured under a strict CSP
+- [reference/tooltip-method.md](reference/tooltip-method.md) — method D: the hover box, word boundaries, how its style is isolated, limits
 - [reference/reading-core.md](reference/reading-core.md) — the pure reading lookup for B, C, D: steps, override tables, accuracy, size
 - [adr/README.md](adr/README.md) — decisions, one file each

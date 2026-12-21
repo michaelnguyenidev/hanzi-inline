@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử tooltip</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 28px/1.6 serif; }
+      p { margin: 8px 0; }
+      /* A hostile page: rules that would wreck an unprotected box (D, T4). */
+      div, span { background: rgb(255, 0, 0) !important; color: rgb(255, 255, 0) !important; font-size: 3px !important; display: none !important; }
+      .tall { height: 3000px; }
+    </style>
+  </head>
+  <body>
+    <p id="bank">銀行的行長說</p>
+    <p id="long">我看著他長大</p>
+    <p id="latin">Hello world, no Han here.</p>
+    <input id="field" value="輸入框裡的文字" />
+    <textarea id="area">文字區域裡的文字</textarea>
+    <p id="edit" contenteditable="true">可以編輯的文字</p>
+    <pre id="pre">程式碼區塊</pre>
+    <code id="code">行內程式碼</code>
+    <p id="leak" class="box row label word value on">漏</p>
+    <section class="tall">頁尾</section>
+  </body>
+</html>
