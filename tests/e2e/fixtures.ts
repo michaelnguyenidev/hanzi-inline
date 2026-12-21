@@ -1,0 +1,131 @@
+import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+export const MARKER = 'data-phien-am';
+const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
+const TEST_PAGES = path.resolve('test-pages');
+
+// An unpacked extension without a manifest `key` gets the id sha256(absolute path)[0..32],
+// with hex digits mapped to a-p. Phase 1 has no background script to read the id from,
+// and this way the tests load the exact manifest that ships (no test-only `key`).
+export function unpackedExtensionId(extensionPath: string): string {
+  const hex = createHash('sha256').update(extensionPath).digest('hex').slice(0, 32);
+  return [...hex].map((c) => String.fromCharCode('a'.charCodeAt(0) + parseInt(c, 16))).join('');
+}
+
+interface Fixtures {
+  context: BrowserContext;
+  extensionId: string;
+  baseUrl: string;
+  requests: string[];
+  openTestPage: () => Promise<Page>;
+  openPopup: () => Promise<Page>;
+}
+
+export const test = base.extend<Fixtures>({
+  baseUrl: async ({}, use) => {
+    const server: Server = createServer((req, res) => {
+      if (req.url === '/basic.html' || req.url === '/') {
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(readFileSync(path.join(TEST_PAGES, 'basic.html')));
+      } else {
+        res.statusCode = 404;
+        res.end();
+      }
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  },
+
+  context: async ({}, use) => {
+    const userDataDir = mkdtempSync(path.join(tmpdir(), 'hanzi-inline-e2e-'));
+    // `channel: 'chromium'` is the full Chromium in new headless mode, which supports extensions.
+    const context = await chromium.launchPersistentContext(userDataDir, {
+      channel: 'chromium',
+      headless: true,
+      args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
+    });
+    await use(context);
+    await context.close();
+    rmSync(userDataDir, { recursive: true, force: true });
+  },
+
+  extensionId: async ({}, use) => {
+    await use(unpackedExtensionId(EXTENSION_PATH));
+  },
+
+  // Every request the browser makes, as a URL string (AC11: nothing leaves the machine).
+  requests: async ({ context }, use) => {
+    const urls: string[] = [];
+    context.on('request', (request) => urls.push(request.url()));
+    await use(urls);
+  },
+
+  openTestPage: async ({ context, baseUrl, requests }, use) => {
+    void requests;
+    await use(async () => {
+      const page = await context.newPage();
+      // Record every node/attribute the page gains that is not inside a marked subtree (AC11).
+      await page.addInitScript((marker) => {
+        const violations: string[] = [];
+        (window as unknown as { __violations: string[] }).__violations = violations;
+        const marked = (node: Node | null): boolean => {
+          for (let n: Node | null = node; n; n = n.parentNode) {
+            if (n instanceof Element && n.hasAttribute(marker)) return true;
+          }
+          return false;
+        };
+        // Start after the page's own load: its HTML and scripts are not the extension's doing.
+        const observe = () => new MutationObserver((records) => {
+          for (const r of records) {
+            if (r.type === 'attributes') {
+              if (!marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
+            } else if (r.type === 'childList' && !marked(r.target)) {
+              r.addedNodes.forEach((n) => {
+                if (!marked(n)) violations.push(`added ${n.nodeName} to <${(r.target as Element).tagName}>`);
+              });
+            }
+          }
+        }).observe(document, { childList: true, subtree: true, attributes: true });
+        if (document.readyState === 'complete') observe();
+        else window.addEventListener('load', observe, { once: true });
+      }, MARKER);
+      await page.goto(`${baseUrl}/basic.html`);
+      return page;
+    });
+  },
+
+  openPopup: async ({ context, extensionId }, use) => {
+    await use(async () => {
+      const popup = await context.newPage();
+      await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+      await expect(popup.locator('input[name="method"]')).toHaveCount(3);
+      return popup;
+    });
+  },
+});
+
+export { expect };
+
+export async function chooseMethod(popup: Page, label: string) {
+  await popup.getByLabel(label).check();
+}
+
+export async function markerIds(page: Page): Promise<string[]> {
+  return page.evaluate((m) => [...document.querySelectorAll(`[${m}]`)].map((el) => el.getAttribute(m) ?? ''), MARKER);
+}
+
+export async function outline(page: Page): Promise<string> {
+  return page.evaluate(() => getComputedStyle(document.documentElement).outlineColor);
+}
+
+export async function badgeText(page: Page): Promise<string> {
+  return page.locator(`div[${MARKER}]`).innerText();
+}

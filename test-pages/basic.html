@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử phiên âm</title>
+  </head>
+  <body>
+    <h1>測試頁面</h1>
+    <p>我看著他長大，他還是很快樂。</p>
+    <p>銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」</p>
+    <p>他為了大家，一直為人民服務。</p>
+
+    <h2>Vùng không được chèn phiên âm</h2>
+    <input value="輸入框裡的文字" />
+    <textarea>文字區域裡的文字</textarea>
+    <div contenteditable="true">可以編輯的文字</div>
+    <pre><code>const 變數 = "程式碼";</code></pre>
+
+    <h2>Nội dung thêm động</h2>
+    <button id="add">Thêm đoạn văn</button>
+    <div id="dynamic"></div>
+    <script>
+      document.getElementById('add').onclick = () => {
+        const p = document.createElement('p');
+        p.textContent = '這是後來加入的段落。';
+        document.getElementById('dynamic').append(p);
+      };
+    </script>
+  </body>
+</html>

@@ -1,0 +1,38 @@
+# Architecture
+
+## Parts
+
+| Path | Role |
+|---|---|
+| `utils/settings.ts` | `Settings` type, `METHOD_OPTIONS`, `normalize`, and the only code that reads or writes `browser.storage.local` |
+| `core/renderer.ts` | the `Renderer { id, enable(settings), disable() }` contract, `MARKER_ATTR`, `countLeftovers()` |
+| `core/controller.ts` | `Controller`: keeps the active renderer, runs switches one at a time through a promise queue |
+| `renderers/` | one file per display method; `index.ts` maps each method id to its renderer |
+| `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change |
+| `entrypoints/popup/` | vanilla popup built from `METHOD_OPTIONS`; writes settings, nothing else |
+| `test-pages/basic.html` | page with hard cases (polyphones, inputs, editable areas, code, dynamic content) for tests and by-hand checks |
+
+## Data flow
+
+1. The popup writes the new settings to `browser.storage.local`.
+2. Each tab's content script gets `storage.onChanged` and calls `Controller.apply(settings)`.
+3. The controller queues the request. When it runs, it calls `disable()` on the active renderer, warns if any
+   `[data-phien-am]` element is left, then calls `enable(settings)` on the new one.
+
+Storage is the single source of truth, so a tab opened later, a reloaded tab and several tabs at once all converge
+with no messaging. Any settings change, even only a reading toggle, is a full disable then enable.
+
+## Rules the code relies on
+
+- A stored method id with no renderer (a removed method) is read as `off` (`normalize`, and `Controller` for a map without it).
+- If `enable()` throws, the controller calls `disable()` to clean the half-done work, logs the error, and keeps the queue alive.
+- The content script subscribes to changes before its first load, so a change made during startup is not lost; the queue keeps order.
+- The popup does not follow settings changed elsewhere; it renders once.
+
+## Tests
+
+- `tests/unit/` (Vitest): `normalize`, and the controller with slow fake renderers (no overlap, error recovery).
+- `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
+  serves `test-pages/` from a local server. The extension id is computed from the unpacked path (see ADR 2), so the
+  tests run the exact shipped manifest.
+- `scripts/check-manifest.mjs`: permission check on the built manifest.
