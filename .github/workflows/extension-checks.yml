@@ -40,14 +40,26 @@ jobs:
       - name: Manifest permissions (AC11)
         run: pnpm check:manifest
 
-      - name: Zip
-        run: pnpm zip
+      - name: Zip (font license inside, size printed)
+        run: |
+          pnpm zip
+          zip=$(ls .output/*-chrome.zip)
+          unzip -l "$zip" | grep -q 'fonts/bpmf-huninn/LICENSE.txt' || { echo "::error::OFL license missing from the zip"; exit 1; }
+          echo "zip size: $(du -h "$zip" | cut -f1) ($(stat -c %s "$zip") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install Chromium for e2e
         run: pnpm exec playwright install --with-deps chromium
 
       - name: e2e (Playwright, extension loaded in headless Chromium)
         run: pnpm exec playwright test
+
+      - name: Upload evidence screenshots (font method, strict CSP)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: font-evidence
+          path: evidence
+          if-no-files-found: ignore
 
       - name: Upload e2e traces on failure
         if: failure()

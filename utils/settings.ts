@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 // Thêm id mới vào đây mỗi khi có phương pháp mới.
 export const METHOD_OPTIONS = [
   { id: 'off', label: 'Tắt' },
+  { id: 'font', label: 'A — Đổi font (chỉ zhuyin)' },
   { id: 'dummy-a', label: 'Dummy A (viền xanh)' },
   { id: 'dummy-b', label: 'Dummy B (viền đỏ)' },
 ] as const;
