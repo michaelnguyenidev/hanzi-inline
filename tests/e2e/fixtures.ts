@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const MARKER = 'data-phien-am';
-export const METHOD_COUNT = 6; // Tắt, A (font), B1 (ruby-pinyin), D (tooltip), Dummy A, Dummy B
+export const METHOD_COUNT = 8; // Tắt, A (font), B1/B2/B3 (ruby-pinyin, ruby-zhuyin, ruby-hanviet), D (tooltip), Dummy A, Dummy B
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
 // Pages the local server hands out, by exact name.

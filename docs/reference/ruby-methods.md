@@ -1,16 +1,25 @@
-# Method B1 — ruby pinyin (`ruby-pinyin`)
+# Methods B1, B2, B3 — ruby (`ruby-pinyin`, `ruby-zhuyin`, `ruby-hanviet`)
 
-Popup label: "B1 — Ruby pinyin (chỉ pinyin)". Code: `renderers/ruby-pinyin.ts`, with `core/text-nodes.ts` (finding the text
-nodes) and `core/batch.ts` (time-sliced processing). B1 always shows pinyin and ignores the three reading toggles.
+| Method | Popup label | Draws over each Han character |
+|---|---|---|
+| B1 `ruby-pinyin` | "B1 — Ruby pinyin (chỉ pinyin)" | pinyin (`ReadingChar.pinyin`) |
+| B2 `ruby-zhuyin` | "B2 — Ruby zhuyin (chỉ zhuyin)" | zhuyin (`ReadingChar.zhuyin`), above the character |
+| B3 `ruby-hanviet` | "B3 — Ruby Hán Việt (chỉ Hán Việt)" | the first Han Viet reading (`ReadingChar.hanViet[0]`); a character with none stays plain text |
+
+All three are one page walker, `core/ruby-renderer.ts` (`createRubyRenderer(id, annotate)`), with `core/text-nodes.ts`
+(finding the text nodes) and `core/batch.ts` (time-sliced processing). A method is a file in `renderers/` of one line: its id and
+its `annotate` function. Each always draws its own reading and ignores the three reading toggles. The rest of this page
+says "B1" where it measured B1; the walker is the same code for B2 and B3 (the same test suite, `tests/e2e/ruby.spec.ts`,
+runs for each). Zhuyin to the right of the character (Taiwan book style) is not built; it would be CSS on top of this.
 
 ## How it works
 
-- Every page text node that holds a Han character is replaced by `<span data-phien-am="ruby-pinyin">` holding plain text
-  runs and one `<ruby data-phien-am="ruby-pinyin">字<rt data-py="zì"></rt></ruby>` per Han character. The pinyin comes
-  from `lookup(text)` (the reading core, Mainland standard).
-- **Copy stays clean.** The `<rt>` is empty; a style added by B1 draws the pinyin with `rt::before { content: attr(data-py) }`
+- Every page text node that holds a Han character is replaced by `<span data-phien-am="<id>">` holding plain text
+  runs and one `<ruby data-phien-am="<id>">字<rt data-rt="zì"></rt></ruby>` per Han character. The annotation comes
+  from `lookup(text)` (the reading core, Mainland standard) through the method's `annotate`.
+- **Copy stays clean.** The `<rt>` is empty; a style added by the method draws the annotation with `rt::before { content: attr(data-rt) }`
   and sets `user-select: none; pointer-events: none` on it. So `textContent`, `Selection.toString()` and the clipboard
-  give the page's own text. Chromium needed no extra separator handling (checked in `ruby-pinyin.spec.ts`, R5).
+  give the page's own text. Chromium needed no extra separator handling (checked in `ruby.spec.ts`, R5).
 - **Original nodes come back.** Each wrapper is mapped (weakly) to the page's own `Text` object. `disable()` puts that
   exact object back, so a framework holding a reference to it is not confused, and the body HTML is identical to before.
 - **Never touched:** `script, style, noscript, template, textarea, input, select, option, pre, code, kbd, samp, ruby, rt,
@@ -20,7 +29,7 @@ nodes) and `core/batch.ts` (time-sliced processing). B1 always shows pinyin and 
   a framework that keeps writing `nodeValue` on its held node gets the new text drawn again.
 - **Long pages.** Work runs in batches of at most 8 ms and yields with `setTimeout(0)` between them. `enable()` does not
   wait for the pass: a method switch is never stuck behind a 2,000-paragraph page. `disable()` stops the pass at once.
-  One line per pass: `[phien-am] ruby-pinyin: N text node(s) in X ms, B batch(es), longest Y ms`.
+  One line per pass: `[phien-am] <id>: N text node(s) in X ms, B batch(es), longest Y ms`.
 
 ## Measured
 
