@@ -115,8 +115,9 @@ jobs:
       # working-directory: .
       install: auto # npm ci / pnpm install --frozen-lockfile, from the lockfile
       # EDIT: the commands. A script package.json does not declare is skipped (`--if-present`).
-      quick: npm run --if-present typecheck && npm run --if-present lint
-      full: npm test --if-present && npm run --if-present build
+      # No package.json until the extension scaffold lands (#2): then these run as the template wrote them.
+      quick: if [ -f package.json ]; then npm run --if-present typecheck && npm run --if-present lint; fi
+      full: if [ -f package.json ]; then npm test --if-present && npm run --if-present build; fi
       # EDIT: measured (#572): the slowest Node adopter's build ran p99 37 / max 43 min. Keep this
       # well above YOUR p99 — below it a slow but healthy suite goes red (`gh run view <id>` per job).
       full-timeout-minutes: 60
