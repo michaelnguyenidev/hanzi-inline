@@ -7,4 +7,9 @@ export interface ReadingChar {
   pinyin: string | null;
   /** Zhuyin (`ㄓㄤˇ`); first tone has no mark, neutral tone is `˙` before the syllable. `null` when there is no reading. */
   zhuyin: string | null;
+  /**
+   * Hán Việt readings (`trưởng`), first one is the default. Looked up by the original character plus its
+   * pinyin, so a polyphone picks its own reading. Empty for anything that is not Han or not in the data.
+   */
+  hanViet: string[];
 }

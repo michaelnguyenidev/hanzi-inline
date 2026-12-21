@@ -28,13 +28,13 @@ describe('lookup', () => {
     const r = lookup(text);
     expect(r.map((c) => c.char).join('')).toBe(text);
     expect(r).toHaveLength(Array.from(text).length);
-    for (const c of r.filter((c) => !c.isHan)) expect([c.pinyin, c.zhuyin]).toEqual([null, null]);
+    for (const c of r.filter((c) => !c.isHan)) expect([c.pinyin, c.zhuyin, c.hanViet]).toEqual([null, null, []]);
     expect(r.filter((c) => c.isHan).map((c) => c.char)).toEqual(['你', '好', '𠀀']);
     expect(lookup('')).toEqual([]);
   });
 
   it('gives pinyin with tone marks and zhuyin for a Han character', () => {
-    expect(lookup('你')[0]).toEqual({ char: '你', isHan: true, pinyin: 'nǐ', zhuyin: 'ㄋㄧˇ' });
+    expect(lookup('你')[0]).toMatchObject({ char: '你', isHan: true, pinyin: 'nǐ', zhuyin: 'ㄋㄧˇ' });
   });
 
   it('reads traditional text through simplified (C2)', () => {
