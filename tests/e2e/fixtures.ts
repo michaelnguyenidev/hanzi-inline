@@ -7,8 +7,16 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const MARKER = 'data-phien-am';
+export const METHOD_COUNT = 4; // Tắt, A (font), Dummy A, Dummy B
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
+
+// Policies served by /csp.html. `font-src` is the one named in the spec; `default-src` is the strictest
+// common shape (no inline style either), kept to measure what the font method does under it.
+export const CSP_POLICIES: Record<string, string> = {
+  'font-src': "font-src 'self'",
+  'default-src': "default-src 'self'",
+};
 
 // An unpacked extension without a manifest `key` gets the id sha256(absolute path)[0..32],
 // with hex digits mapped to a-p. Phase 1 has no background script to read the id from,
@@ -23,7 +31,7 @@ interface Fixtures {
   extensionId: string;
   baseUrl: string;
   requests: string[];
-  openTestPage: () => Promise<Page>;
+  openTestPage: (path?: string) => Promise<Page>;
   openPopup: () => Promise<Page>;
 }
 
@@ -32,6 +40,12 @@ export const test = base.extend<Fixtures>({
     const server: Server = createServer((req, res) => {
       if (req.url === '/basic.html' || req.url === '/') {
         res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(readFileSync(path.join(TEST_PAGES, 'basic.html')));
+      } else if (req.url?.startsWith('/csp.html')) {
+        // The same page behind a strict CSP; `?policy=` picks one of CSP_POLICIES.
+        const name = new URL(req.url, 'http://x').searchParams.get('policy') ?? 'font-src';
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.setHeader('content-security-policy', CSP_POLICIES[name] ?? CSP_POLICIES['font-src']!);
         res.end(readFileSync(path.join(TEST_PAGES, 'basic.html')));
       } else {
         res.statusCode = 404;
@@ -70,7 +84,7 @@ export const test = base.extend<Fixtures>({
 
   openTestPage: async ({ context, baseUrl, requests }, use) => {
     void requests;
-    await use(async () => {
+    await use(async (pagePath = '/basic.html') => {
       const page = await context.newPage();
       // Record every node/attribute the page gains that is not inside a marked subtree (AC11).
       await page.addInitScript((marker) => {
@@ -86,7 +100,8 @@ export const test = base.extend<Fixtures>({
         const observe = () => new MutationObserver((records) => {
           for (const r of records) {
             if (r.type === 'attributes') {
-              if (!marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
+              // The marker itself coming or going is the extension's own bookkeeping, not page damage.
+              if (r.attributeName !== marker && !marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
             } else if (r.type === 'childList' && !marked(r.target)) {
               r.addedNodes.forEach((n) => {
                 if (!marked(n)) violations.push(`added ${n.nodeName} to <${(r.target as Element).tagName}>`);
@@ -97,7 +112,7 @@ export const test = base.extend<Fixtures>({
         if (document.readyState === 'complete') observe();
         else window.addEventListener('load', observe, { once: true });
       }, MARKER);
-      await page.goto(`${baseUrl}/basic.html`);
+      await page.goto(`${baseUrl}${pagePath}`);
       return page;
     });
   },
@@ -106,7 +121,7 @@ export const test = base.extend<Fixtures>({
     await use(async () => {
       const popup = await context.newPage();
       await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-      await expect(popup.locator('input[name="method"]')).toHaveCount(3);
+      await expect(popup.locator('input[name="method"]')).toHaveCount(METHOD_COUNT);
       return popup;
     });
   },

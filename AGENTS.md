@@ -1,8 +1,8 @@
 # hanzi-inline
 
 Chrome extension (Manifest V3, WXT + TypeScript, vanilla popup) that shows pinyin, zhuyin and Hán Việt inline on pages
-with Chinese characters. Phase 1 is the skeleton: a popup, a method switcher and two dummy renderers. No real
-transcription yet. Plan and status: epic #1. Read `docs/README.md` first, then `docs/architecture.md`.
+with Chinese characters. Phase 1 is the skeleton: a popup, a method switcher and two dummy renderers. Phase 2 adds the first real method,
+A (`font`): the Bpmf Huninn font, zhuyin only. Plan and status: epic #1. Read `docs/README.md` first, then `docs/architecture.md`. Third-party files and licenses: `THIRD_PARTY_NOTICES.md`.
 
 ## Commands
 
@@ -14,7 +14,7 @@ Node 24 and pnpm, pinned by `packageManager` / `engines`. `devbox.json` is for t
 | `pnpm compile` | typecheck, strict |
 | `pnpm test` | Vitest unit tests (`tests/unit/`) |
 | `pnpm build` | build to `.output/chrome-mv3/`; must print no warnings |
-| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage` |
+| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage` and the font chunks as web-accessible files |
 | `pnpm test:e2e` | build, then Playwright with the unpacked extension in headless Chromium (`tests/e2e/`) |
 | `pnpm zip` | package for the Web Store |
 | `pnpm dev` | opens Chrome with the extension (human check, not for agents) |
@@ -54,7 +54,8 @@ and leave the PR open.
   that is slow must still never run two `enable()` at once. Renderers never call each other: shared code goes in `core/`.
 - Adding a method: an entry in `METHOD_OPTIONS` (`utils/settings.ts`), a file in `renderers/`, an entry in `RENDERERS`
   (`renderers/index.ts`). TypeScript fails the build if the last is forgotten.
-- Permissions stay at `storage` only, and the extension makes no network request. CI enforces both.
+- Permissions stay at `storage` only, and the extension makes no network request (the font is read from the package
+  itself). The only `web_accessible_resources` are the font chunks. CI enforces all of it (`pnpm check:manifest`, e2e).
 - CI: `ci.yml` is the handbook gate (typecheck, Vitest, build); `extension-checks.yml` adds the zero-warning build,
   the manifest check and the e2e. Both run on every branch.
 - One commit per method, so dropping a method is one clean revert.
