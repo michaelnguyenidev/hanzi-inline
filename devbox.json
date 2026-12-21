@@ -1,0 +1,18 @@
+{
+  "packages": [
+    "nodejs@24",
+    "pnpm@latest",
+    "git@latest"
+  ],
+  "shell": {
+    "init_hook": [
+      "echo \"Node $(node -v), pnpm $(pnpm -v)\""
+    ],
+    "scripts": {
+      "dev": "pnpm dev",
+      "build": "pnpm build",
+      "zip": "pnpm zip",
+      "test-pages": "pnpm dlx serve test-pages"
+    }
+  }
+}
