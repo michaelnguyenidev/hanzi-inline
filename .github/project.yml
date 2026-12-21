@@ -1,0 +1,16 @@
+production: null
+# production: supplied by --production, --deploy, COLAB_HUMAN=1, --answered-by "Michael" (2026-12-21)
+deploy: none
+# deploy: supplied by --production, --deploy, COLAB_HUMAN=1, --answered-by "Michael" (2026-12-21)
+exposure: self
+# exposure: supplied by --exposure, COLAB_HUMAN=1, --answered-by "Michael" (2026-12-21)
+autonomy: auto-trunk
+# autonomy: supplied by --autonomy, COLAB_HUMAN=1, --answered-by "Michael" (2026-12-21)
+trunk: main
+# trunk: detected (the repo's default branch, 2026-12-21)
+stack: Chrome MV3 extension, WXT + TypeScript
+# stack: supplied by --stack (2026-12-21)
+# tier: legacy letter derived from (production, deploy) — no production target
+tier: B
+# node: CI toolchain pin — Node 24 to match package.json engines (>=24); first set to 22 by #4, moved to 24 by #2
+node: "24"

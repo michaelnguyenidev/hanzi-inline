@@ -2,7 +2,7 @@
 
 Chrome extension (Manifest V3, WXT + TypeScript, vanilla popup) that shows pinyin, zhuyin and Hán Việt inline on pages
 with Chinese characters. Phase 1 is the skeleton: a popup, a method switcher and two dummy renderers. No real
-transcription yet. Read `docs/README.md` first, then `docs/architecture.md`.
+transcription yet. Plan and status: epic #1. Read `docs/README.md` first, then `docs/architecture.md`.
 
 ## Commands
 
@@ -22,6 +22,30 @@ Node 24 and pnpm, pinned by `packageManager` / `engines`. `devbox.json` is for t
 Quick smoke for a change: `pnpm compile && pnpm test`; add `pnpm test:e2e` if content script, popup or renderers changed.
 First e2e run on a machine needs `pnpm exec playwright install chromium`.
 
+## How work runs here
+
+- Trunk is `main`. One issue = one branch = one PR (`<type>/<slug>-<N>`). Tier B: no production target,
+  no `dev` branch.
+- `.github/project.yml` is the repo descriptor; CI in `.github/workflows/` is copy-and-own from the
+  colab-handbook (`colab update .` shows drift).
+- `autonomy: auto-trunk` — agents may merge their own PR when CI is green and review passed, **but only
+  after posting the report below**. A merge without the report is a violation.
+- The code agent is Dex (personal project, no secrets).
+
+## Báo cáo sau mỗi lần merge
+
+Epic #1 is the only status board of the project. After every merge into `main`, the ship session posts
+**one comment on epic #1, in Vietnamese**, with exactly these lines:
+
+```
+Đã merge: #<issue> — <title> — <PR link> — <commit sha>
+Đã làm: <1–3 lines>
+Tiếp theo: <the next issue to work on, or "chờ anh Michael: …">
+```
+
+Do not merge until this comment can be posted. If it cannot be posted (no network, no permission), stop
+and leave the PR open.
+
 ## Rules that bite
 
 - Everything a renderer adds to a page carries `data-phien-am` (`MARKER_ATTR`). The e2e suite fails on any node or
@@ -31,5 +55,7 @@ First e2e run on a machine needs `pnpm exec playwright install chromium`.
 - Adding a method: an entry in `METHOD_OPTIONS` (`utils/settings.ts`), a file in `renderers/`, an entry in `RENDERERS`
   (`renderers/index.ts`). TypeScript fails the build if the last is forgotten.
 - Permissions stay at `storage` only, and the extension makes no network request. CI enforces both.
+- CI: `ci.yml` is the handbook gate (typecheck, Vitest, build); `extension-checks.yml` adds the zero-warning build,
+  the manifest check and the e2e. Both run on every branch.
 - One commit per method, so dropping a method is one clean revert.
 - Popup design and wording are out of scope until the pre-Store phase (they go to Gwen and Wren).
