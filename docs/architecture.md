@@ -10,6 +10,7 @@
 | `renderers/` | one file per display method; `index.ts` maps each method id to its renderer |
 | `renderers/font.ts` | method A (`font`): Bpmf Huninn forced on the page's text; see [reference/font-method.md](reference/font-method.md) |
 | `core/unicode-range.ts` | parse CSS `unicode-range` and map text to font chunks (used by `font.ts`) |
+| `core/reading/` | pure reading lookup (`lookup(text)`): traditional to simplified, `pinyin-pro`, override tables, zhuyin; no DOM; see [reference/reading-core.md](reference/reading-core.md) |
 | `wxt.config.ts` | also copies the font chunks and license into the package and passes the chunk list to the renderer at build time |
 | `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change |
 | `entrypoints/popup/` | vanilla popup built from `METHOD_OPTIONS`; writes settings, nothing else |
@@ -34,7 +35,7 @@ with no messaging. Any settings change, even only a reading toggle, is a full di
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), and `unicode-range`.
+- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), `unicode-range`, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/` from a local server (`/csp.html` is the same page behind a strict CSP). The font tests are in
   `font.spec.ts`; they save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the

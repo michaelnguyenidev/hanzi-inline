@@ -30,5 +30,9 @@
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "wxt": "^0.21.5"
+  },
+  "dependencies": {
+    "opencc-js": "^1.4.2",
+    "pinyin-pro": "^3.29.5"
   }
 }
