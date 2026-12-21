@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { segments as walk } from '../../core/ruby-renderer';
-import { segments } from '../../renderers/ruby-pinyin';
+import { lookup } from '../../core/reading';
+import { segments as walkerSegments, type Annotate } from '../../core/ruby-renderer';
+import { pinyinOf } from '../../renderers/ruby-pinyin';
 import { rubyHanViet } from '../../renderers/ruby-hanviet';
 import { rubyZhuyin } from '../../renderers/ruby-zhuyin';
+
+// The renderers get `lookup` from the lazily loaded core; in tests it is the core itself.
+const walk = (text: string, annotate: Annotate) => walkerSegments(text, annotate, lookup);
+const segments = (text: string) => walk(text, pinyinOf);
 
 describe('segments (B1)', () => {
   it('gives each Han character its own pinyin and keeps other runs together', () => {

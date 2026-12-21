@@ -50,4 +50,14 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 
 ## Size
 
-The reading core bundled into the content script takes it from about 96 KB to about 494 KB (235 KB gzipped); the Hán Việt data (`hanviet-data.ts`) adds about 210 KB (79 KB gzipped) to whatever bundles the core. Method D (`renderers/tooltip.ts`) imports it, so the content script is now about 680 KB (315 KB gzipped). Lazy loading is left for the polish phase.
+The core is not in the content script. It is built as its own file, `reading.js` (581,470 bytes, 269,851 gzipped; the Hán Việt
+data `hanviet-data.ts` is about 210 KB of it), and B1/B2/B3 and D import it through `core/reading-loader.ts` when they are
+turned on; Tắt and A never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
+
+| content script | bytes | gzipped |
+|---|---|---|
+| with the core bundled (before #11, at `53bd786`) | 686,435 | 313,640 |
+| without it (#11) | 105,715 | 42,644 |
+
+`pnpm check:manifest` fails if the content script grows past 150,000 bytes, so a value import of `core/reading` from code
+the content script reaches (which bundles the core back in) does not go unnoticed. Code there imports types only.

@@ -1,5 +1,6 @@
 import { defaultPause, runInBatches } from './batch';
-import { lookup, type ReadingChar } from './reading';
+import type { ReadingChar } from './reading';
+import { loadReading, type Lookup, type ReadingApi } from './reading-loader';
 import { MARKER_ATTR, type Renderer } from './renderer';
 import { collectTextNodes, hasHan, isEligibleText } from './text-nodes';
 import type { MethodId } from '../utils/settings';
@@ -8,6 +9,7 @@ import type { MethodId } from '../utils/settings';
 // characters is swapped for a marked <span> holding <ruby>字<rt data-rt="zì"></rt></ruby>. The <rt> is empty and the
 // annotation is drawn by CSS from data-rt, so the DOM text (copy, textContent) is exactly the page's own.
 // disable() puts the original Text objects back. A method differs only in its `annotate` function.
+// enable() first loads the reading core (core/reading-loader.ts); it is not in the content script's bundle.
 
 const RT_ATTR = 'data-rt';
 const BUDGET_MS = 8; // per batch; well under the 50 ms long-task line
@@ -18,7 +20,7 @@ export type Segment = { text: string; annotation: string | null };
 export type Annotate = (reading: ReadingChar) => string | null;
 
 /** Split text into plain runs and single annotated Han characters. Joining `text` gives the input back. */
-export function segments(text: string, annotate: Annotate): Segment[] {
+export function segments(text: string, annotate: Annotate, lookup: Lookup): Segment[] {
   const out: Segment[] = [];
   for (const r of lookup(text)) {
     const annotation = r.isHan ? annotate(r) : null;
@@ -29,13 +31,18 @@ export function segments(text: string, annotate: Annotate): Segment[] {
   return out;
 }
 
-export function createRubyRenderer(ID: Exclude<MethodId, 'off'>, annotate: Annotate): Renderer {
+export function createRubyRenderer(
+  ID: Exclude<MethodId, 'off'>,
+  annotate: Annotate,
+  load: () => Promise<ReadingApi> = loadReading,
+): Renderer {
   const LOG = `[phien-am] ${ID}:`;
   const CSS =
     `ruby[${MARKER_ATTR}="${ID}"] > rt::before { content: attr(${RT_ATTR}); }\n` +
     // The annotation is drawn, not text: keep it out of selection highlight and clicks.
     `ruby[${MARKER_ATTR}="${ID}"] > rt { user-select: none; pointer-events: none; }`;
 
+  let lookup: Lookup | null = null; // set by enable() once the reading core is loaded
   let style: HTMLStyleElement | null = null;
   let observer: MutationObserver | null = null;
   let running = false;
@@ -47,7 +54,7 @@ export function createRubyRenderer(ID: Exclude<MethodId, 'off'>, annotate: Annot
   let draining = false;
 
   function fill(wrapper: HTMLElement, text: string) {
-    const parts = segments(text, annotate).map((s) => {
+    const parts = segments(text, annotate, lookup!).map((s) => {
       if (s.annotation === null) return document.createTextNode(s.text);
       const ruby = document.createElement('ruby');
       ruby.setAttribute(MARKER_ATTR, ID);
@@ -137,7 +144,9 @@ export function createRubyRenderer(ID: Exclude<MethodId, 'off'>, annotate: Annot
 
   return {
     id: ID,
-    enable() {
+    async enable() {
+      // Load the core before touching the page: a failed load leaves nothing behind.
+      lookup = (await load()).lookup;
       style = document.createElement('style');
       style.setAttribute(MARKER_ATTR, ID);
       style.textContent = CSS;
