@@ -48,4 +48,4 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 
 ## Size
 
-The reading core bundled into the content script takes it from about 96 KB to about 494 KB (235 KB gzipped); the Hán Việt data (`hanviet-data.ts`) adds about 210 KB (79 KB gzipped) to whatever bundles the core. No entrypoint imports the core yet, so the shipped content script is still about 96 KB. Lazy loading is left for the polish phase.
+The reading core bundled into the content script takes it from about 96 KB to about 494 KB (235 KB gzipped); the Hán Việt data (`hanviet-data.ts`) adds about 210 KB (79 KB gzipped) to whatever bundles the core. Method D (`renderers/tooltip.ts`) imports it, so the content script is now about 680 KB (315 KB gzipped). Lazy loading is left for the polish phase.

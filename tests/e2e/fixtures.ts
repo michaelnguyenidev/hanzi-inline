@@ -1,13 +1,13 @@
 import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const MARKER = 'data-phien-am';
-export const METHOD_COUNT = 4; // Tắt, A (font), Dummy A, Dummy B
+export const METHOD_COUNT = 5; // Tắt, A (font), D (tooltip), Dummy A, Dummy B
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
 
@@ -47,6 +47,9 @@ export const test = base.extend<Fixtures>({
         res.setHeader('content-type', 'text/html; charset=utf-8');
         res.setHeader('content-security-policy', CSP_POLICIES[name] ?? CSP_POLICIES['font-src']!);
         res.end(readFileSync(path.join(TEST_PAGES, 'basic.html')));
+      } else if (/^\/[a-z-]+\.html$/.test(req.url ?? '') && existsSync(path.join(TEST_PAGES, req.url!.slice(1)))) {
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(readFileSync(path.join(TEST_PAGES, req.url!.slice(1))));
       } else {
         res.statusCode = 404;
         res.end();
