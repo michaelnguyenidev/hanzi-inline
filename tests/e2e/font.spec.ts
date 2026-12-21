@@ -56,7 +56,7 @@ test('AC2: A draws the page in Bpmf Huninn (evidence screenshot saved)', async (
 test('AC3: A ignores the three reading toggles', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
-  await popup.getByLabel('Pinyin').uncheck();
+  await popup.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
   await popup.getByRole('checkbox', { name: 'Hán Việt' }).uncheck();
   await expect(popup.getByRole('checkbox', { checked: true })).toHaveCount(0);
   await chooseMethod(popup, LABEL);

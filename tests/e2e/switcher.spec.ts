@@ -1,16 +1,16 @@
-import { badgeText, chooseMethod, expect, markerIds, MARKER, outline, test } from './fixtures';
+import { badgeText, chooseMethod, expect, markerIds, MARKER, METHOD_COUNT, outline, test } from './fixtures';
 
 const BLUE = 'rgb(37, 99, 235)';
 const RED = 'rgb(220, 38, 38)';
 
-test('AC2: popup shows 5 radios and 3 toggles, with the defaults (off, only Pinyin)', async ({ openPopup }) => {
+test('AC2: popup shows one radio per method and 3 toggles, with the defaults (off, only Pinyin)', async ({ openPopup }) => {
   const popup = await openPopup();
-  await expect(popup.getByRole('radio')).toHaveCount(5);
+  await expect(popup.getByRole('radio')).toHaveCount(METHOD_COUNT);
   await expect(popup.getByRole('checkbox')).toHaveCount(3);
   await expect(popup.getByLabel('Tắt')).toBeChecked();
   await expect(popup.getByLabel('Dummy A')).not.toBeChecked();
   await expect(popup.getByLabel('Dummy B')).not.toBeChecked();
-  await expect(popup.getByLabel('Pinyin')).toBeChecked();
+  await expect(popup.getByRole('checkbox', { name: 'Pinyin' })).toBeChecked();
   await expect(popup.getByRole('checkbox', { name: 'Zhuyin' })).not.toBeChecked();
   await expect(popup.getByLabel('Hán Việt')).not.toBeChecked();
 });
@@ -19,11 +19,11 @@ test('AC2: popup reflects saved settings when reopened', async ({ openPopup }) =
   const popup = await openPopup();
   await chooseMethod(popup, 'Dummy B');
   await popup.getByRole('checkbox', { name: 'Zhuyin' }).check();
-  await popup.getByLabel('Pinyin').uncheck();
+  await popup.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
   await popup.reload();
   await expect(popup.getByLabel('Dummy B')).toBeChecked();
   await expect(popup.getByRole('checkbox', { name: 'Zhuyin' })).toBeChecked();
-  await expect(popup.getByLabel('Pinyin')).not.toBeChecked();
+  await expect(popup.getByRole('checkbox', { name: 'Pinyin' })).not.toBeChecked();
 });
 
 test('AC3 + AC4: Dummy A blue, Dummy B red with no Dummy A left, off leaves nothing', async ({ openTestPage, openPopup }) => {
@@ -99,7 +99,7 @@ test('AC8: toggling the reading types updates the corner label', async ({ openTe
   await popup.getByLabel('Hán Việt').check();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: pinyin, zhuyin, Hán Việt');
 
-  await popup.getByLabel('Pinyin').uncheck();
+  await popup.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
   await popup.getByRole('checkbox', { name: 'Zhuyin' }).uncheck();
   await popup.getByLabel('Hán Việt').uncheck();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: không có phiên âm');

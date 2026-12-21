@@ -7,9 +7,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 export const MARKER = 'data-phien-am';
-export const METHOD_COUNT = 5; // Tắt, A (font), D (tooltip), Dummy A, Dummy B
+export const METHOD_COUNT = 6; // Tắt, A (font), B1 (ruby-pinyin), D (tooltip), Dummy A, Dummy B
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
+// Pages the local server hands out, by exact name.
+const PAGES = ['basic.html', 'long.html', 'framework.html'];
 
 // Policies served by /csp.html. `font-src` is the one named in the spec; `default-src` is the strictest
 // common shape (no inline style either), kept to measure what the font method does under it.
@@ -38,9 +40,10 @@ interface Fixtures {
 export const test = base.extend<Fixtures>({
   baseUrl: async ({}, use) => {
     const server: Server = createServer((req, res) => {
-      if (req.url === '/basic.html' || req.url === '/') {
+      const page = req.url === '/' ? 'basic.html' : req.url?.slice(1);
+      if (page && PAGES.includes(page)) {
         res.setHeader('content-type', 'text/html; charset=utf-8');
-        res.end(readFileSync(path.join(TEST_PAGES, 'basic.html')));
+        res.end(readFileSync(path.join(TEST_PAGES, page)));
       } else if (req.url?.startsWith('/csp.html')) {
         // The same page behind a strict CSP; `?policy=` picks one of CSP_POLICIES.
         const name = new URL(req.url, 'http://x').searchParams.get('policy') ?? 'font-src';
@@ -99,15 +102,18 @@ export const test = base.extend<Fixtures>({
           }
           return false;
         };
+        // A page node taken out and later put back under the same parent (B1 restoring the original Text) is not damage.
+        const removedFrom = new WeakMap<Node, Node>();
         // Start after the page's own load: its HTML and scripts are not the extension's doing.
         const observe = () => new MutationObserver((records) => {
           for (const r of records) {
+            r.removedNodes.forEach((n) => removedFrom.set(n, r.target));
             if (r.type === 'attributes') {
               // The marker itself coming or going is the extension's own bookkeeping, not page damage.
               if (r.attributeName !== marker && !marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
             } else if (r.type === 'childList' && !marked(r.target)) {
               r.addedNodes.forEach((n) => {
-                if (!marked(n)) violations.push(`added ${n.nodeName} to <${(r.target as Element).tagName}>`);
+                if (!marked(n) && removedFrom.get(n) !== r.target) violations.push(`added ${n.nodeName} to <${(r.target as Element).tagName}>`);
               });
             }
           }
