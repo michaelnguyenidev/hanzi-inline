@@ -19,3 +19,24 @@
 - Code: Copyright (c) 2020-2021 The nk2028 Project, MIT License (`node_modules/opencc-js/LICENSE`).
 - Dictionary data inside it comes from [`opencc-data`](https://github.com/nk2028/opencc-data), derived from the OpenCC project, under the Apache License 2.0
   (full text in `node_modules/opencc-js/LICENSES/Apache-2.0.txt` and `THIRD_PARTY_LICENSES.md`).
+
+## hanviet-pinyin-wordlist
+
+- Data: [`ph0ngp/hanviet-pinyin-wordlist`](https://github.com/ph0ngp/hanviet-pinyin-wordlist), `hanviet.csv` at commit `b9923df92c8b55f013001390e37cddd35e986dc1`
+  (Hán Việt readings of traditional characters, keyed by character and pinyin). Converted at build-script time by `scripts/build-hanviet.mjs`
+  into `core/reading/hanviet-data.ts`, which is bundled into the content script. Simplified forms were added as alias keys with `opencc-js/t2cn`.
+- Copyright (c) 2024 Phong Phan
+- License: MIT. Full text:
+
+  > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+  > to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+  > and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  > IN THE SOFTWARE.
+- The list's own sources (from its README): hvdic.thivien.net (Từ điển Hán Nôm), Hán Việt Từ Điển Trích Dẫn (Đặng Thế Kiệt), Từ điển Hán Việt (Trần Văn Chánh, NXB Trẻ, 1999),
+  Hán Việt tân từ điển (Nguyễn Quốc Hùng, Khai Trí, 1975), Hán Việt tự điển (Thiều Chửu, 1942), CC-CEDICT.

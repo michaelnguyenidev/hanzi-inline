@@ -1,4 +1,5 @@
 import { customPinyin, pinyin } from 'pinyin-pro';
+import { hanVietOf } from './hanviet';
 import { MAINLAND_OVERRIDES } from './overrides';
 import { toSimplified } from './simplify';
 import { TAIWAN_OVERRIDES } from './taiwan';
@@ -8,6 +9,7 @@ import { pinyinToZhuyin } from './zhuyin';
 export type { ReadingChar } from './types';
 export { pinyinToZhuyin } from './zhuyin';
 export { toSimplified } from './simplify';
+export { hanVietOf, toNumberedPinyin } from './hanviet';
 
 // Pure module: no DOM, no storage, no network (issue #6, C7).
 // Override layers, later ones win. The Taiwan layer is empty on purpose (C6).
@@ -16,11 +18,18 @@ customPinyin({ ...MAINLAND_OVERRIDES, ...TAIWAN_OVERRIDES });
 const HAN = /\p{Script=Han}/u;
 
 function plain(ch: string): ReadingChar {
-  return { char: ch, isHan: false, pinyin: null, zhuyin: null };
+  return { char: ch, isHan: false, pinyin: null, zhuyin: null, hanViet: [] };
 }
 
 function reading(ch: string, py: string): ReadingChar {
-  return { char: ch, isHan: true, pinyin: py || null, zhuyin: py ? pinyinToZhuyin(py) : null };
+  const pinyinOrNull = py || null;
+  return {
+    char: ch,
+    isHan: true,
+    pinyin: pinyinOrNull,
+    zhuyin: pinyinOrNull ? pinyinToZhuyin(pinyinOrNull) : null,
+    hanViet: hanVietOf(ch, pinyinOrNull),
+  };
 }
 
 /**
