@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # version comes from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck (strict)
+        run: pnpm compile
+
+      - name: Unit tests (Vitest)
+        run: pnpm test
+
+      - name: Build (zero warnings)
+        run: |
+          set -o pipefail
+          pnpm build 2>&1 | tee build.log
+          if grep -iE 'warn|deprecat' build.log; then
+            echo "::error::build printed warnings (AC1: zero warnings)"
+            exit 1
+          fi
+
+      - name: Manifest permissions (AC11)
+        run: pnpm check:manifest
+
+      - name: Zip
+        run: pnpm zip
+
+      - name: Install Chromium for e2e
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: e2e (Playwright, extension loaded in headless Chromium)
+        run: pnpm exec playwright test
+
+      - name: Upload e2e traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results
+          if-no-files-found: ignore
