@@ -33,6 +33,4 @@ The page's text is never changed. The method always shows all three readings and
 - No meaning (CC-CEDICT or Vietnamese) yet; no keyboard or touch trigger; not run together with A or B.
 - Text split across several text nodes (inline tags inside a word) is segmented per text node, so a word can be cut at a tag.
 - Text inside shadow roots of the page and inside iframes is not looked at (`caretPositionFromPoint` is called without `shadowRoots`).
-- The content script is about 680 KB (315 KB gzipped) because the reading core is bundled into it for every page, even when the method is off.
-  Lazy loading is left for the polish phase.
 - In headless Chromium, several mouse steps over a form field stall about 3 s, with the extension off too, so the T5 test moves once per field.

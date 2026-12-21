@@ -10,7 +10,8 @@ toggles: it always shows zhuyin.
 
 1. **Build** (`wxt.config.ts`): the package's 104 woff2 chunks (split by `unicode-range`) and its license are copied to
    `fonts/bpmf-huninn/`. The chunk list (file + range) is read from the package's own `400.css` and passed to the
-   renderer as the build constant `__BPMF_CHUNKS__`. Only these files are `web_accessible_resources`.
+   renderer as the build constant `__BPMF_CHUNKS__`. These files and the reading core `reading.js` (not used by A) are
+   the only `web_accessible_resources`.
 2. **`enable()`**:
    - Reads the computed font of every `input, textarea, [contenteditable], pre, code` (outermost ones only), then adds one
      `<style data-phien-am="font">` with `*:not(<those>, [contenteditable] *, pre *, code *) { font-family: "Bpmf Huninn" !important }`

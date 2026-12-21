@@ -122,3 +122,27 @@ test('AC11: the page only gains marked nodes, and nothing goes over the network'
   const stray = requests.filter((url) => !url.startsWith(baseUrl) && !url.startsWith('chrome-extension://') && !url.startsWith('data:'));
   expect(stray).toEqual([]);
 });
+
+test('#11: the reading core is loaded only when a method needs it (not for Tắt or A), and only once', async ({ openTestPage, openPopup, extensionId, requests }) => {
+  const readingUrl = `chrome-extension://${extensionId}/reading.js`;
+  const readingLoads = () => requests.filter((url) => url === readingUrl).length;
+  const page = await openTestPage();
+  const popup = await openPopup();
+
+  // Tắt, then A: neither needs the core.
+  await chooseMethod(popup, 'A — Đổi font (chỉ zhuyin)');
+  await expect.poll(() => markerIds(page)).toContain('font');
+  await chooseMethod(popup, 'Tắt');
+  await expect.poll(() => markerIds(page)).toEqual([]);
+  expect(readingLoads()).toBe(0);
+
+  // B1 needs it: it is loaded, and the ruby is drawn from it.
+  await chooseMethod(popup, 'B1 — Ruby pinyin (chỉ pinyin)');
+  await expect.poll(() => page.locator(`ruby[${MARKER}="ruby-pinyin"] > rt`).first().getAttribute('data-rt')).toBe('cè'); // 測 in the <h1>
+  expect(readingLoads()).toBe(1);
+
+  // D after B1 reuses the loaded core: no second request.
+  await chooseMethod(popup, 'D — Tooltip khi rê chuột');
+  await expect.poll(() => markerIds(page)).toEqual(['tooltip']);
+  expect(readingLoads()).toBe(1);
+});

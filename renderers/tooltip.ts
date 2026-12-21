@@ -1,5 +1,5 @@
 import { MARKER_ATTR, type Renderer } from '../core/renderer';
-import { lookup } from '../core/reading';
+import { loadReading, type Lookup, type ReadingApi } from '../core/reading-loader';
 import { throttle } from '../core/throttle';
 import { wordAround } from '../core/word';
 
@@ -71,7 +71,7 @@ function targetAt(x: number, y: number): Target | null {
   return null;
 }
 
-function describeWord(target: Target): { word: string; pinyin: string; zhuyin: string; hanViet: string } {
+function describeWord(target: Target, lookup: Lookup): { word: string; pinyin: string; zhuyin: string; hanViet: string } {
   const w = wordAround(target.node.data, target.index);
   const word = w.window.slice(w.start, w.end);
   // Read the whole window, not the word alone, so a polyphone still sees its neighbours.
@@ -99,7 +99,8 @@ function row(label: string, value: string): HTMLElement {
   return el;
 }
 
-export function createTooltip(): Renderer {
+export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Renderer {
+  let lookup: Lookup | null = null; // set by enable() once the reading core is loaded
   let host: HTMLElement | null = null;
   let box: HTMLElement | null = null;
   let removeListeners: (() => void) | null = null;
@@ -116,7 +117,8 @@ export function createTooltip(): Renderer {
 
   function show(target: Target) {
     if (!box || !target.node.isConnected || target.index >= target.node.data.length) return;
-    const info = describeWord(target);
+    if (!lookup) return;
+    const info = describeWord(target, lookup);
     const content = document.createElement('div');
     const word = document.createElement('div');
     word.className = 'word';
@@ -160,7 +162,9 @@ export function createTooltip(): Renderer {
 
   return {
     id: 'tooltip',
-    enable() {
+    async enable() {
+      // Load the core before touching the page: a failed load leaves nothing behind.
+      lookup = (await load()).lookup;
       host = document.createElement('div');
       host.setAttribute(MARKER_ATTR, 'tooltip');
       // CSSOM calls, not a style attribute string: a page CSP without 'unsafe-inline' does not block them.

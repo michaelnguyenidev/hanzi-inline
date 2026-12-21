@@ -29,8 +29,9 @@ export default defineConfig({
     name: 'Phiên âm chữ Hán',
     description: 'Hiển thị pinyin, zhuyin và Hán Việt trực tiếp trên trang web.',
     permissions: ['storage'],
-    // Only the font chunks are exposed to pages, so the content script can load them.
-    web_accessible_resources: [{ resources: [`${FONT_PUBLIC_DIR}/*.woff2`], matches: ['<all_urls>'] }],
+    // Only the font chunks and the reading core (`entrypoints/reading.ts`) are exposed to pages, so the content
+    // script can load them; the core is loaded only when a method that needs it is on (core/reading-loader.ts).
+    web_accessible_resources: [{ resources: [`${FONT_PUBLIC_DIR}/*.woff2`, 'reading.js'], matches: ['<all_urls>'] }],
   },
   vite: () => ({
     define: { __BPMF_CHUNKS__: JSON.stringify(fontChunks) },

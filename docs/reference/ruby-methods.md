@@ -16,7 +16,8 @@ runs for each). Zhuyin to the right of the character (Taiwan book style) is not 
 
 - Every page text node that holds a Han character is replaced by `<span data-phien-am="<id>">` holding plain text
   runs and one `<ruby data-phien-am="<id>">字<rt data-rt="zì"></rt></ruby>` per Han character. The annotation comes
-  from `lookup(text)` (the reading core, Mainland standard) through the method's `annotate`.
+  from `lookup(text)` (the reading core, Mainland standard) through the method's `annotate`. `enable()` first loads the
+  core (`core/reading-loader.ts`, see [ADR 11](../adr/11-lazy-reading-core.md)); a failed load leaves the page untouched.
 - **Copy stays clean.** The `<rt>` is empty; a style added by the method draws the annotation with `rt::before { content: attr(data-rt) }`
   and sets `user-select: none; pointer-events: none` on it. So `textContent`, `Selection.toString()` and the clipboard
   give the page's own text. Chromium needed no extra separator handling (checked in `ruby.spec.ts`, R5).
