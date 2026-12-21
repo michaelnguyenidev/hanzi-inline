@@ -12,7 +12,7 @@ test('AC2: popup shows one radio per method and 3 toggles, with the defaults (of
   await expect(popup.getByLabel('Dummy B')).not.toBeChecked();
   await expect(popup.getByRole('checkbox', { name: 'Pinyin' })).toBeChecked();
   await expect(popup.getByRole('checkbox', { name: 'Zhuyin' })).not.toBeChecked();
-  await expect(popup.getByLabel('Hán Việt')).not.toBeChecked();
+  await expect(popup.getByLabel('Hán Việt', { exact: true })).not.toBeChecked();
 });
 
 test('AC2: popup reflects saved settings when reopened', async ({ openPopup }) => {
@@ -96,12 +96,12 @@ test('AC8: toggling the reading types updates the corner label', async ({ openTe
   await popup.getByRole('checkbox', { name: 'Zhuyin' }).check();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: pinyin, zhuyin');
 
-  await popup.getByLabel('Hán Việt').check();
+  await popup.getByLabel('Hán Việt', { exact: true }).check();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: pinyin, zhuyin, Hán Việt');
 
   await popup.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
   await popup.getByRole('checkbox', { name: 'Zhuyin' }).uncheck();
-  await popup.getByLabel('Hán Việt').uncheck();
+  await popup.getByLabel('Hán Việt', { exact: true }).uncheck();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: không có phiên âm');
 });
 
@@ -112,7 +112,7 @@ test('AC11: the page only gains marked nodes, and nothing goes over the network'
   for (const label of ['Dummy A', 'Dummy B', 'Tắt', 'Dummy A']) {
     await chooseMethod(popup, label);
   }
-  await popup.getByLabel('Hán Việt').check();
+  await popup.getByLabel('Hán Việt', { exact: true }).check();
   await expect.poll(() => badgeText(page)).toBe('dummy-a: pinyin, Hán Việt');
   await chooseMethod(popup, 'Tắt');
   await expect.poll(() => markerIds(page)).toEqual([]);

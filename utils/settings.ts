@@ -5,6 +5,8 @@ export const METHOD_OPTIONS = [
   { id: 'off', label: 'Tắt' },
   { id: 'font', label: 'A — Đổi font (chỉ zhuyin)' },
   { id: 'ruby-pinyin', label: 'B1 — Ruby pinyin (chỉ pinyin)' },
+  { id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin (chỉ zhuyin)' },
+  { id: 'ruby-hanviet', label: 'B3 — Ruby Hán Việt (chỉ Hán Việt)' },
   { id: 'tooltip', label: 'D — Tooltip khi rê chuột' },
   { id: 'dummy-a', label: 'Dummy A (viền xanh)' },
   { id: 'dummy-b', label: 'Dummy B (viền đỏ)' },

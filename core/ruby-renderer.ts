@@ -1,0 +1,166 @@
+import { defaultPause, runInBatches } from './batch';
+import { lookup, type ReadingChar } from './reading';
+import { MARKER_ATTR, type Renderer } from './renderer';
+import { collectTextNodes, hasHan, isEligibleText } from './text-nodes';
+import type { MethodId } from '../utils/settings';
+
+// The shared page walker of the ruby methods (B1 pinyin, B2 zhuyin, B3 Han Viet). Every page text node with Han
+// characters is swapped for a marked <span> holding <ruby>字<rt data-rt="zì"></rt></ruby>. The <rt> is empty and the
+// annotation is drawn by CSS from data-rt, so the DOM text (copy, textContent) is exactly the page's own.
+// disable() puts the original Text objects back. A method differs only in its `annotate` function.
+
+const RT_ATTR = 'data-rt';
+const BUDGET_MS = 8; // per batch; well under the 50 ms long-task line
+
+export type Segment = { text: string; annotation: string | null };
+
+/** What to draw over one Han character; `null` draws nothing (the character stays plain text). */
+export type Annotate = (reading: ReadingChar) => string | null;
+
+/** Split text into plain runs and single annotated Han characters. Joining `text` gives the input back. */
+export function segments(text: string, annotate: Annotate): Segment[] {
+  const out: Segment[] = [];
+  for (const r of lookup(text)) {
+    const annotation = r.isHan ? annotate(r) : null;
+    if (annotation) out.push({ text: r.char, annotation });
+    else if (out.length > 0 && out[out.length - 1]!.annotation === null) out[out.length - 1]!.text += r.char;
+    else out.push({ text: r.char, annotation: null });
+  }
+  return out;
+}
+
+export function createRubyRenderer(ID: Exclude<MethodId, 'off'>, annotate: Annotate): Renderer {
+  const LOG = `[phien-am] ${ID}:`;
+  const CSS =
+    `ruby[${MARKER_ATTR}="${ID}"] > rt::before { content: attr(${RT_ATTR}); }\n` +
+    // The annotation is drawn, not text: keep it out of selection highlight and clicks.
+    `ruby[${MARKER_ATTR}="${ID}"] > rt { user-select: none; pointer-events: none; }`;
+
+  let style: HTMLStyleElement | null = null;
+  let observer: MutationObserver | null = null;
+  let running = false;
+  // Each wrapper we put in the page and the page's own Text node it stands in for. Weak, so wrappers the page
+  // throws away (a re-rendered list, a chat) are freed; disable() finds the live ones by their marker.
+  let originals = new WeakMap<HTMLElement, Text>();
+  let wrapperOf = new WeakMap<Text, HTMLElement>();
+  let pending = new Set<Node>();
+  let draining = false;
+
+  function fill(wrapper: HTMLElement, text: string) {
+    const parts = segments(text, annotate).map((s) => {
+      if (s.annotation === null) return document.createTextNode(s.text);
+      const ruby = document.createElement('ruby');
+      ruby.setAttribute(MARKER_ATTR, ID);
+      const rt = document.createElement('rt');
+      rt.setAttribute(RT_ATTR, s.annotation);
+      ruby.append(s.text, rt);
+      return ruby;
+    });
+    wrapper.replaceChildren(...parts);
+  }
+
+  function wrap(node: Text) {
+    if (!running || wrapperOf.has(node) || !isEligibleText(node)) return;
+    const wrapper = document.createElement('span');
+    wrapper.setAttribute(MARKER_ATTR, ID);
+    fill(wrapper, node.data);
+    node.replaceWith(wrapper);
+    originals.set(wrapper, node);
+    wrapperOf.set(node, wrapper);
+    // A framework keeps writing to the Text it holds; follow those writes while it is out of the page.
+    observer?.observe(node, { characterData: true });
+  }
+
+  // The page changed one of the originals we took out: draw the new text (or drop the wrapper if no Han is left).
+  function refresh(node: Text) {
+    const wrapper = wrapperOf.get(node);
+    if (!wrapper) return;
+    if (hasHan(node.data)) fill(wrapper, node.data);
+    else restore(wrapper);
+  }
+
+  function restore(wrapper: HTMLElement) {
+    const node = originals.get(wrapper);
+    // A wrapper we do not know is a copy the page made of one (cloneNode): give back its plain text.
+    wrapper.replaceWith(node ?? wrapper.textContent ?? '');
+    if (node) wrapperOf.delete(node);
+    originals.delete(wrapper);
+  }
+
+  function isOurs(node: Node | null): boolean {
+    for (let n = node; n; n = n.parentNode) if (n instanceof Element && n.hasAttribute(MARKER_ATTR)) return true;
+    return false;
+  }
+
+  function onMutations(records: MutationRecord[]) {
+    for (const r of records) {
+      if (r.type === 'characterData') {
+        const node = r.target as Text;
+        if (wrapperOf.has(node)) refresh(node);
+        else if (!isOurs(node)) pending.add(node);
+      } else if (!isOurs(r.target)) {
+        // Our own inserts (the wrappers and everything in them) are marked and never queued: no feedback loop.
+        r.addedNodes.forEach((n) => !isOurs(n) && pending.add(n));
+      }
+    }
+    void drain();
+  }
+
+  // Process the queue in batches; only one drain runs at a time, and it picks up what arrives meanwhile.
+  async function drain() {
+    if (draining) return;
+    draining = true;
+    try {
+      while (running && pending.size > 0) {
+        const roots = [...pending];
+        pending = new Set();
+        const nodes = roots.flatMap((n) => (n.isConnected && !isOurs(n) ? collectTextNodes(n) : []));
+        const result = await runInBatches(nodes, wrap, {
+          budgetMs: BUDGET_MS,
+          now: () => performance.now(),
+          pause: defaultPause,
+          cancelled: () => !running,
+        });
+        if (nodes.length > 0) {
+          console.info(
+            `${LOG} ${result.processed} text node(s) in ${Math.round(result.ms)} ms, ` +
+              `${result.batches} batch(es), longest ${Math.round(result.longestBatchMs)} ms`,
+          );
+        }
+      }
+    } catch (error) {
+      console.error(`${LOG} lỗi khi xử lý trang:`, error);
+    } finally {
+      draining = false;
+    }
+  }
+
+  return {
+    id: ID,
+    enable() {
+      style = document.createElement('style');
+      style.setAttribute(MARKER_ATTR, ID);
+      style.textContent = CSS;
+      document.documentElement.append(style);
+
+      running = true;
+      observer = new MutationObserver(onMutations);
+      const root = document.body ?? document.documentElement;
+      observer.observe(root, { childList: true, subtree: true, characterData: true });
+      pending.add(root);
+      // Not awaited: a long page is processed in the background, so a switch is never stuck behind it.
+      void drain();
+    },
+    disable() {
+      running = false; // the background pass stops before its next node
+      observer?.disconnect();
+      observer = null;
+      pending = new Set();
+      document.querySelectorAll<HTMLElement>(`span[${MARKER_ATTR}="${ID}"]`).forEach(restore);
+      originals = new WeakMap();
+      wrapperOf = new WeakMap();
+      style?.remove();
+      style = null;
+    },
+  };
+}
