@@ -7,6 +7,17 @@
 - License: SIL Open Font License 1.1. The full text ships in the extension package at `fonts/bpmf-huninn/LICENSE.txt`
   (`pnpm check:manifest` fails if it is missing) and in `node_modules/@fontsource/bpmf-huninn/LICENSE`.
 
+## 教育部隸書 (TW-MOE-Li)
+
+- Font: 教育部隸書 (TW-MOE-Li) Version 3.00, © 中華民國教育部 (Ministry of Education, Taiwan). Used by method B2 when "Lệ thư" is chosen.
+- Source: https://language.moe.gov.tw/material/info?m=9fe3fb11-c3d5-41f2-b029-6d18a2c2fd0d
+- License: Creative Commons Attribution-NoDerivs 3.0 Taiwan (CC BY-ND 3.0 TW), https://creativecommons.org/licenses/by-nd/3.0/tw/.
+  The font file itself says: "This license allows for redistribution, commercial and non-commercial, as long as it is passed along
+  unchanged and in whole, with credit to MOE."
+- So the file is committed and packaged byte for byte (`assets/fonts/tw-moe-li/TW-MOE-Li.ttf`, SHA-256
+  `f0ba5eda31727ad89cc0b1f6b9a7dfda02f061fa101c18548b6f8ea0145c108b`): never subset it, convert it or add glyphs to it.
+  Its license ships next to it at `fonts/tw-moe-li/LICENSE.txt`. `pnpm check:manifest` checks the hash, the license and this credit.
+
 ## pinyin-pro
 
 - Package: [`pinyin-pro`](https://github.com/zh-lx/pinyin-pro) 3.29.5 (bundled into `reading.js`; reads Han characters and returns pinyin)

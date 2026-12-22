@@ -5,12 +5,12 @@ import { loadReading, warmReading, type Lookup, type ReadingApi } from './readin
 import { MARKER_ATTR, type Hold, type Renderer } from './renderer';
 import { onScreen, paragraphAt, sameParagraph, watchScope, type Paragraph } from './scope';
 import { collectTextNodes, hasHan, isEligibleText } from './text-nodes';
-import type { HoldScope, MethodId } from '../utils/settings';
+import type { HoldScope, MethodId, Settings } from '../utils/settings';
 
 // The shared page walker of the ruby methods (B1 pinyin, B2 zhuyin, B3 Han Viet). Every page text node with Han
 // characters is swapped for a marked <span> holding <ruby>字<rt data-rt="zì"></rt></ruby>. The <rt> is empty and the
 // annotation is drawn by CSS from data-rt, so the DOM text (copy, textContent) is exactly the page's own.
-// disable() puts the original Text objects back. A method differs only in its `annotate` function.
+// disable() puts the original Text objects back. A method differs only in its `annotate` function and, for B2, in a `Look`.
 // While Alt is held (`hold`), only the text in scope is swapped, and the line being read is kept in place (core/anchor.ts).
 // enable() first loads the reading core (core/reading-loader.ts); it is not in the content script's bundle.
 
@@ -22,6 +22,23 @@ export type Segment = { text: string; annotation: string | null };
 
 /** What to draw over one Han character; `null` draws nothing (the character stays plain text). */
 export type Annotate = (reading: ReadingChar) => string | null;
+
+/** How a method draws, when that is more than the annotation over the character (B2: position and font). */
+export interface Look {
+  /** Added after the walker's own rules. */
+  css?: string;
+  /** The attributes of an <rt>, for the CSS to draw from; without it, `data-rt` holds the annotation. */
+  rtAttributes?: (annotation: string) => Record<string, string>;
+  /** Give each wrapper the font-family of the text it replaces, as `--phien-am-font`: CSS cannot say "this font, then the inherited list". */
+  pageFont?: boolean;
+  /** Loads what the look needs without touching the page; also called ahead of time in "hold Alt" mode. */
+  load?: () => Promise<void>;
+  /** Puts what was loaded on the page; `detach` takes it off, and is called even when `attach` was not. */
+  attach?: () => void;
+  detach?: () => void;
+}
+
+export const PAGE_FONT_VAR = '--phien-am-font';
 
 /** Split text into plain runs and single annotated Han characters. Joining `text` gives the input back. */
 export function segments(text: string, annotate: Annotate, lookup: Lookup): Segment[] {
@@ -39,6 +56,7 @@ export function createRubyRenderer(
   ID: Exclude<MethodId, 'off'>,
   annotate: Annotate,
   load: () => Promise<ReadingApi> = loadReading,
+  lookFor: (settings: Settings) => Look = () => ({}),
 ): Renderer {
   const LOG = `[phien-am] ${ID}:`;
   const CSS =
@@ -47,6 +65,7 @@ export function createRubyRenderer(
     `ruby[${MARKER_ATTR}="${ID}"] > rt { user-select: none; pointer-events: none; }`;
 
   let lookup: Lookup | null = null; // set by enable() once the reading core is loaded
+  let look: Look = {};
   let style: HTMLStyleElement | null = null;
   let observer: MutationObserver | null = null;
   let running = false;
@@ -56,6 +75,7 @@ export function createRubyRenderer(
   let wrapperOf = new WeakMap<Text, HTMLElement>();
   let pending = new Set<Node>();
   let draining = false;
+  let pageFonts = new WeakMap<Element, string>(); // font-family by parent element, read anew for each pass (`look.pageFont`)
   let session = 0; // one per enable(): a batch still paused from the previous one must not go on in the next
   let held: { hold: Hold; scope: HoldScope; anchor: Anchor } | null = null;
   let paragraph: Paragraph | null = null; // the one shown, in paragraph scope
@@ -67,17 +87,27 @@ export function createRubyRenderer(
       const ruby = document.createElement('ruby');
       ruby.setAttribute(MARKER_ATTR, ID);
       const rt = document.createElement('rt');
-      rt.setAttribute(RT_ATTR, s.annotation);
+      const attributes = look.rtAttributes?.(s.annotation) ?? { [RT_ATTR]: s.annotation };
+      for (const [name, value] of Object.entries(attributes)) rt.setAttribute(name, value);
       ruby.append(s.text, rt);
       return ruby;
     });
     wrapper.replaceChildren(...parts);
   }
 
+  function readPageFont({ parentElement }: Text) {
+    if (parentElement && !pageFonts.has(parentElement)) pageFonts.set(parentElement, getComputedStyle(parentElement).fontFamily);
+  }
+
   function wrap(node: Text) {
     if (!running || wrapperOf.has(node) || !isEligibleText(node)) return;
     const wrapper = document.createElement('span');
     wrapper.setAttribute(MARKER_ATTR, ID);
+    // A CSSOM call, not a style attribute string: a page CSP without 'unsafe-inline' does not block it.
+    if (look.pageFont) {
+      readPageFont(node); // a no-op, unless the page moved the node since the pass began
+      wrapper.style.setProperty(PAGE_FONT_VAR, pageFonts.get(node.parentElement!)!);
+    }
     fill(wrapper, node.data);
     node.replaceWith(wrapper);
     originals.set(wrapper, node);
@@ -155,16 +185,26 @@ export function createRubyRenderer(
         const nodes = now
           ? nodesInScope(now)
           : roots.flatMap((n) => (n.isConnected && !isOurs(n) ? collectTextNodes(n) : []));
-        if (nodes.length > 0) now?.anchor.take();
-        const result = await runInBatches(nodes, wrap, {
+        const batches = {
           budgetMs: now ? HOLD_BUDGET_MS : BUDGET_MS,
           now: () => performance.now(),
+          pause: defaultPause,
+          cancelled: () => !running || session !== mine || now?.hold.signal.aborted === true,
+        };
+        if (look.pageFont) {
+          // All reads before the first write: a computed style read between two writes makes the browser redo its styles.
+          pageFonts = new WeakMap();
+          if (now) nodes.forEach(readPageFont); // little text, and no pause between clearing one paragraph and drawing the next
+          else await runInBatches(nodes, readPageFont, batches);
+        }
+        if (nodes.length > 0) now?.anchor.take();
+        const result = await runInBatches(nodes, wrap, {
+          ...batches,
           pause: async () => {
             now?.anchor.keep();
             await defaultPause();
             if (running && session === mine) now?.anchor.take(); // the user may have scrolled meanwhile
           },
-          cancelled: () => !running || session !== mine || now?.hold.signal.aborted === true,
         });
         // When this scrolls the page, the scroll event brings the next look at the scope.
         if (nodes.length > 0 && !result.cancelled) now?.anchor.keep();
@@ -184,15 +224,20 @@ export function createRubyRenderer(
 
   return {
     id: ID,
-    prepare: () => warmReading(load),
+    prepare: async (settings) => {
+      await Promise.all([warmReading(load), lookFor(settings).load?.()]);
+    },
     async enable(settings, hold) {
-      // Load the core before touching the page: a failed load leaves nothing behind.
+      look = lookFor(settings);
+      // Load the core (and what the look needs) before touching the page: a failed load leaves nothing behind.
       lookup = (await load()).lookup;
+      await look.load?.();
       if (hold?.signal.aborted) return; // Alt was released during the load
+      look.attach?.();
       held = hold ? { hold, scope: settings.holdScope, anchor: new Anchor(settings.holdScope, hold) } : null;
       style = document.createElement('style');
       style.setAttribute(MARKER_ATTR, ID);
-      style.textContent = CSS;
+      style.textContent = look.css ? `${CSS}\n${look.css}` : CSS;
       document.documentElement.append(style);
 
       running = true;
@@ -226,6 +271,8 @@ export function createRubyRenderer(
       wrapperOf = new WeakMap();
       style?.remove();
       style = null;
+      look.detach?.();
+      look = {};
     },
   };
 }

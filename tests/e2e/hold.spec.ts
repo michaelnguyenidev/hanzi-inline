@@ -1,21 +1,27 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { chooseMethod, expect, MARKER, markerIds, test } from './fixtures';
+import { chooseMethod, expect, MARKER, markerIds, storeZhuyinLook, test } from './fixtures';
 
 // "Hold Alt" mode (#12). Test names carry the AC numbers of the issue.
 
-const RUBY_METHODS = [
+interface Method {
+  name: string;
+  id: string;
+  label: string;
+  look?: Parameters<typeof storeZhuyinLook>[1];
+}
+
+const RUBY_METHODS: Method[] = [
   { name: 'B1', id: 'ruby-pinyin', label: 'B1 — Ruby pinyin' },
-  { name: 'B2', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin' },
+  { name: 'B2', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin' }, // zhuyin at the side, page font: the defaults
+  { name: 'B2 Lệ thư', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin', look: { position: 'side', font: 'lishu' } },
   { name: 'B3', id: 'ruby-hanviet', label: 'B3 — Ruby Hán Việt' },
 ];
-const A = { name: 'A', id: 'font', label: 'A — Đổi font' };
-const D = { name: 'D', id: 'tooltip', label: 'D — Tooltip' };
+const A: Method = { name: 'A', id: 'font', label: 'A — Đổi font' };
+const D: Method = { name: 'D', id: 'tooltip', label: 'D — Tooltip' };
 const B1 = RUBY_METHODS[0]!;
 const TEXT_METHODS = [A, ...RUBY_METHODS]; // the methods that use the scope
 const THRESHOLD = 150;
-
-type Method = typeof A;
 
 const bodyHtml = (page: Page) => page.evaluate(() => document.body.innerHTML);
 const box = (page: Page) => page.locator(`[${MARKER}="tooltip"] .box.on`);
@@ -35,6 +41,7 @@ const movedTextNodes = (page: Page) =>
 /** Turns the mode on in the popup, for one method and scope, and waits until the page has what it loads ahead. */
 async function setUp(page: Page, popup: Page, method: Method, scope: 'screen' | 'paragraph' = 'screen') {
   const ready = method.id === 'font' ? null : page.waitForRequest(/\/reading\.js$/);
+  if (method.look) await storeZhuyinLook(popup, method.look);
   await popup.getByLabel('Phạm vi khi giữ Alt').selectOption(scope);
   await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
   await chooseMethod(popup, method.label);

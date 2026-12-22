@@ -12,12 +12,14 @@ describe('normalize', () => {
     expect(normalize('junk')).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('defaults to off with only Pinyin on', () => {
+  it('defaults to off with only Pinyin on, and B2 (#13 AC1) with zhuyin at the side in the page font', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       method: 'off',
       showPinyin: true,
       showZhuyin: false,
       showHanViet: false,
+      zhuyinPosition: 'side',
+      zhuyinFont: 'page',
       holdAlt: false,
       holdScope: 'screen',
     });
@@ -25,6 +27,7 @@ describe('normalize', () => {
 
   it('merges stored values over the defaults', () => {
     expect(normalize({ method: 'dummy-b', showZhuyin: true })).toEqual({
+      ...DEFAULT_SETTINGS,
       method: 'dummy-b',
       showPinyin: true,
       showZhuyin: true,
@@ -40,6 +43,12 @@ describe('normalize', () => {
       method: 'off',
       showHanViet: true,
     });
+  });
+
+  it('#13 AC1: keeps the stored B2 position and font, and replaces unknown values with the defaults', () => {
+    const chosen = { ...DEFAULT_SETTINGS, zhuyinPosition: 'top', zhuyinFont: 'lishu' };
+    expect(normalize(chosen)).toEqual(chosen);
+    expect(normalize({ zhuyinPosition: 'left', zhuyinFont: null })).toEqual(DEFAULT_SETTINGS);
   });
 
   it('#12 AC1: keeps the stored hold-Alt choice, and reads an unknown value as the default', () => {

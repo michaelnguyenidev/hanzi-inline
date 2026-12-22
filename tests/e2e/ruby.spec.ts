@@ -1,26 +1,30 @@
 import type { Page } from '@playwright/test';
 import { lookup } from '../../core/reading';
-import { chooseMethod, expect, MARKER, markerIds, METHOD_COUNT, test } from './fixtures';
+import { chooseMethod, expect, lishuFaces, MARKER, markerIds, METHOD_COUNT, storeZhuyinLook, test, ZHUYIN_LOOKS, type ZhuyinLook } from './fixtures';
 
 // Methods B1, B2, B3 (ids `ruby-pinyin`, `ruby-zhuyin`, `ruby-hanviet`): <ruby> over each Han character. One suite, run
 // once per method: the three share one page walker and differ only in what they draw. Test names carry the R numbers
-// of #7 (all of R1-R10 for every method, #9 V3), plus the examples of #9 (V1, V2).
+// of #7 (all of R1-R10 for every method, #9 V3), plus the examples of #9 (V1, V2). B2 runs once per look (#13 AC4, AC5):
+// zhuyin at the side or on top, page font or clerical script. What each look draws is in ruby-zhuyin.spec.ts.
 import type { ReadingChar } from '../../core/reading';
 
 interface Method {
-  name: string; // B1, B2, B3
+  name: string; // B1, B3, or B2 with its look
   id: 'ruby-pinyin' | 'ruby-zhuyin' | 'ruby-hanviet';
   label: string; // the part of the popup label before the parenthesis
   full: string; // the whole popup label
   annotate: (r: ReadingChar) => string | null; // what the method draws, as the core gives it
   example: { selector: string; skip: number; drawn: string[] }; // a first-hand example from the issue
+  look?: ZhuyinLook; // B2 only
 }
 
 const METHODS: Method[] = [
   { name: 'B1', id: 'ruby-pinyin', label: 'B1 — Ruby pinyin', full: 'B1 — Ruby pinyin (chỉ pinyin)', annotate: (r) => r.pinyin,
     example: { selector: 'body > p:nth-of-type(1)', skip: 1, drawn: ['kàn', 'zhe'] } }, // 我看著
-  { name: 'B2', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin', full: 'B2 — Ruby zhuyin (chỉ zhuyin)', annotate: (r) => r.zhuyin,
-    example: { selector: 'body > p:nth-of-type(1)', skip: 1, drawn: ['ㄎㄢˋ', '˙ㄓㄜ'] } }, // 我看著
+  ...ZHUYIN_LOOKS.map((look): Method => ({
+    name: `B2 ${look.position}/${look.font}`, look,
+    id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin', full: 'B2 — Ruby zhuyin (chỉ zhuyin)', annotate: (r) => r.zhuyin,
+    example: { selector: 'body > p:nth-of-type(1)', skip: 1, drawn: ['ㄎㄢˋ', '˙ㄓㄜ'] } })), // 我看著
   { name: 'B3', id: 'ruby-hanviet', label: 'B3 — Ruby Hán Việt', full: 'B3 — Ruby Hán Việt (chỉ Hán Việt)', annotate: (r) => r.hanViet[0] ?? null,
     example: { selector: 'body > p:nth-of-type(2)', skip: 0, drawn: ['ngân', 'hàng'] } }, // 銀行
 ];
@@ -36,11 +40,17 @@ for (const m of METHODS) {
   const bodyHtml = (page: Page) => page.evaluate(() => document.body.innerHTML);
   const leftovers = (page: Page) => page.evaluate((m) => document.querySelectorAll(`[${m}]`).length, MARKER);
 
-  // The annotation as the page draws it: the ::before content of each <rt>, in order.
+  // The annotation as the page draws it: the ::before content of each <rt>, in order. B2 at the side draws one symbol
+  // per line and the tone mark in ::after; joined, that is the zhuyin again.
   const drawn = (page: Page, selector: string) =>
     page.evaluate(
       ({ selector, ruby }) =>
-        [...document.querySelectorAll(selector.split(',').map((s) => `${s} ${ruby} > rt`).join(','))].map((rt) => getComputedStyle(rt, '::before').content.replace(/^"|"$/g, '')),
+        [...document.querySelectorAll(selector.split(',').map((s) => `${s} ${ruby} > rt`).join(','))].map((rt) =>
+          ['::before', '::after']
+            .map((pseudo) => getComputedStyle(rt, pseudo).content)
+            .map((content) => (content === 'none' ? '' : content.replace(/^"|"$/g, '').replace(/\\a |\n/g, '')))
+            .join(''),
+        ),
       { selector, ruby: RUBY },
     );
 
@@ -58,6 +68,7 @@ for (const m of METHODS) {
   }
 
   async function enableRuby(page: Page, popup: Page): Promise<string> {
+    if (m.look) await storeZhuyinLook(popup, m.look);
     const pass = firstPass(page);
     await chooseMethod(popup, LABEL);
     return pass;
@@ -65,7 +76,7 @@ for (const m of METHODS) {
 
   test(`[${m.name}] R1/V1: the popup offers "${m.full}" with id ${m.id}`, async ({ openPopup }) => {
     const popup = await openPopup();
-    await expect(popup.getByRole('radio')).toHaveCount(METHOD_COUNT);
+    await expect(popup.locator('input[name="method"]')).toHaveCount(METHOD_COUNT);
     await expect(popup.getByLabel(m.full)).toHaveAttribute('value', m.id);
   });
 
@@ -180,6 +191,7 @@ for (const m of METHODS) {
       await recordTextNodes(page);
       const html = await bodyHtml(page);
       await enableRuby(page, popup);
+      expect(await lishuFaces(page)).toBe(m.look?.font === 'lishu' ? 1 : 0);
       expect(await sameTextNodes(page)).toBe(4); // the originals (h1 and three paragraphs) really were taken out
 
       await chooseMethod(popup, next);
@@ -189,12 +201,14 @@ for (const m of METHODS) {
       // A marks the elements that keep their own font (font-keep-N); apart from that the body must be the original.
       expect((await bodyHtml(page)).replace(/ data-phien-am="font-keep-\d+"/g, '')).toBe(html);
       expect(await sameTextNodes(page)).toBe(0);
+      expect(await lishuFaces(page)).toBe(0);
     });
   }
 
   test(`[${m.name}] R7: 10 rapid switches between Tắt, A, ${m.name} and Dummy B end on the last choice, with no "Tắt chưa sạch"`, async ({ openTestPage, openPopup }) => {
     const page = await openTestPage();
     const popup = await openPopup();
+    if (m.look) await storeZhuyinLook(popup, m.look);
     const html = await bodyHtml(page);
     const warnings: string[] = [];
     page.on('console', (msg) => msg.text().includes('Tắt chưa sạch') && warnings.push(msg.text()));

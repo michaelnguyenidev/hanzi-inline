@@ -153,3 +153,27 @@ export async function outline(page: Page): Promise<string> {
 export async function badgeText(page: Page): Promise<string> {
   return page.locator(`div[${MARKER}]`).innerText();
 }
+
+// The four looks of B2 (#13): where the zhuyin goes, and the font of the characters.
+export interface ZhuyinLook {
+  position: 'side' | 'top';
+  font: 'page' | 'lishu';
+}
+export const ZHUYIN_LOOKS: ZhuyinLook[] = (['side', 'top'] as const).flatMap((position) =>
+  (['page', 'lishu'] as const).map((font) => ({ position, font })),
+);
+
+// Store the look the way the popup does, without choosing B2 first: the page then gets it in one pass.
+export async function storeZhuyinLook(popup: Page, look: ZhuyinLook) {
+  await popup.evaluate(async ({ position, font }) => {
+    type Area = { get(key: string): Promise<{ settings?: object }>; set(items: object): Promise<void> };
+    const { local } = (globalThis as unknown as { chrome: { storage: { local: Area } } }).chrome.storage;
+    const { settings } = await local.get('settings');
+    await local.set({ settings: { ...settings, zhuyinPosition: position, zhuyinFont: font } });
+  }, look);
+}
+
+/** How many clerical-script faces the page has registered. */
+export async function lishuFaces(page: Page): Promise<number> {
+  return page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Phien Am Lishu')).length);
+}

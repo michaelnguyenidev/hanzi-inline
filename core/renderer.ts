@@ -24,7 +24,7 @@ export interface Renderer {
   // Must restore the page to its state before enable(), even if enable() stopped half-way.
   disable(): void | Promise<void>;
   // Load what enable() will need without touching the page, so that holding Alt shows readings at once.
-  prepare?(): void | Promise<void>;
+  prepare?(settings: Settings): void | Promise<void>;
 }
 
 export function countLeftovers(): number {

@@ -1,5 +1,5 @@
-import { browser } from 'wxt/browser';
 import { Anchor } from '../core/anchor';
+import { loadFace, urlFace, type FontFile, type LoadMode } from '../core/extension-font';
 import { MARKER_ATTR, type Hold, type Renderer } from '../core/renderer';
 import { onScreen, paragraphAt, sameParagraph, watchScope, type Paragraph } from '../core/scope';
 import { collectTextNodes, isEligibleText } from '../core/text-nodes';
@@ -30,8 +30,6 @@ const TEXT_MARK = 'font-text';
 const HOLD_CSS = `[${MARKER_ATTR}="${TEXT_MARK}"] { font-family: "${FAMILY}" !important; }`;
 const HOLD_SKIP = `script, style, noscript, template, title, ${KEEP_ROOTS}`;
 
-type LoadMode = 'url' | 'buffer';
-
 export function createFont(chunks: readonly FontChunk[]): Renderer {
   const index = buildChunkIndex(chunks.map((c) => c.range));
   let style: HTMLStyleElement | null = null;
@@ -42,40 +40,27 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
   let marked: Element[] = []; // elements carrying TEXT_MARK
   // Loaded faces kept between presses of Alt, not registered on the page while Alt is up.
   const ready = new Map<number, Promise<FontFace>>();
-  const chunkUrl = (c: FontChunk) => browser.runtime.getURL(`/${FONT_DIR}/${c.file}` as never);
+  const fileOf = (c: FontChunk): FontFile => ({
+    family: FAMILY,
+    path: `/${FONT_DIR}/${c.file}`,
+    format: 'woff2',
+    descriptors: { unicodeRange: c.range, display: 'swap' },
+  });
 
-  function makeFace(slot: number, source: string | ArrayBuffer): FontFace {
-    return new FontFace(FAMILY, typeof source === 'string' ? `url(${source}) format('woff2')` : source, {
-      unicodeRange: chunks[slot]!.range,
-      display: 'swap',
-    });
-  }
-
-  async function readChunk(slot: number): Promise<ArrayBuffer> {
-    const chunk = chunks[slot]!;
-    const response = await fetch(chunkUrl(chunk));
-    if (!response.ok) throw new Error(`${chunk.file}: HTTP ${response.status}`);
-    return response.arrayBuffer();
-  }
-
-  function addFace(slot: number, source: string | ArrayBuffer): FontFace {
-    const face = makeFace(slot, source);
+  function addFace(slot: number, face: FontFace) {
     document.fonts.add(face);
     faces[slot] = face;
-    return face;
   }
 
-  // The loaded chunk is either fetched by the browser from the extension URL, or, if the page's CSP
-  // refuses that, read here in the content script and handed over as bytes (CSP does not apply to bytes).
+  // By URL, else from the bytes (core/extension-font.ts); the bytes come as a new face, which takes the slot.
   async function loadChunk(slot: number): Promise<LoadMode> {
-    try {
-      await faces[slot]!.load();
-      return 'url';
-    } catch {
-      document.fonts.delete(faces[slot]!);
-      await addFace(slot, await readChunk(slot)).load();
-      return 'buffer';
+    const registered = faces[slot]!;
+    const { face, mode } = await loadFace(fileOf(chunks[slot]!), registered);
+    if (face !== registered) {
+      document.fonts.delete(registered);
+      addFace(slot, face);
     }
+    return mode;
   }
 
   async function loadNeeded(): Promise<void> {
@@ -89,9 +74,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
   function readyFace(slot: number): Promise<FontFace> {
     let face = ready.get(slot);
     if (!face) {
-      face = makeFace(slot, chunkUrl(chunks[slot]!))
-        .load()
-        .catch(async () => makeFace(slot, await readChunk(slot)).load());
+      face = loadFace(fileOf(chunks[slot]!)).then((loaded) => loaded.face);
       face.catch(() => ready.delete(slot));
       ready.set(slot, face);
     }
@@ -194,7 +177,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
       }
 
       faces = chunks.map(() => null);
-      chunks.forEach((c, slot) => addFace(slot, chunkUrl(c)));
+      chunks.forEach((c, slot) => addFace(slot, urlFace(fileOf(c))));
       await loadNeeded();
     },
     disable() {

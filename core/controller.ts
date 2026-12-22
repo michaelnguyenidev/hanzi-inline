@@ -70,10 +70,10 @@ export class Controller {
   }
 
   // Not awaited by the queue: a press during the load runs enable(), which waits for the same load.
-  private prepare({ method }: Settings): void {
-    const renderer = method === 'off' ? undefined : this.renderers[method];
+  private prepare(settings: Settings): void {
+    const renderer = settings.method === 'off' ? undefined : this.renderers[settings.method];
     Promise.resolve()
-      .then(() => renderer?.prepare?.())
+      .then(() => renderer?.prepare?.(settings))
       .catch((error) => this.logger.warn('[phien-am] Chưa nạp sẵn được phương pháp:', error));
   }
 
