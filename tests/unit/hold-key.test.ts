@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOLD_MS, HoldAlt } from '../../core/hold-alt';
+import { HOLD_MS, HoldAlt } from '../../core/hold-key';
 
 // The key rules of "hold Alt" mode (#12, AC7-AC9), without a browser: the listeners are thin and covered by e2e.
 
@@ -50,19 +50,30 @@ describe('HoldAlt', () => {
     expect(onRelease).toHaveBeenCalledOnce();
   });
 
-  it('a short tap does nothing, and its release keeps its normal effect', () => {
+  it('a short tap shows nothing', () => {
     alt.keydown(key('Alt'));
     vi.advanceTimersByTime(HOLD_MS - 1);
-    const up = key('Alt', { altKey: false });
-    alt.keyup(up);
+    alt.keyup(key('Alt', { altKey: false }));
     vi.advanceTimersByTime(1000);
     expect(onHold).not.toHaveBeenCalled();
     expect(onRelease).not.toHaveBeenCalled();
-    expect(up.preventDefault).not.toHaveBeenCalled();
   });
 
-  it('claims the release that ends a hold, so Chrome does not open its menu, but not in a field', () => {
+  it('takes the presses it accepts and their release, so Chrome does not open its menu, but nothing else', () => {
+    const taken = (event: Key, send: (e: Key) => void) => {
+      send(event);
+      return vi.mocked(event.preventDefault).mock.calls.length > 0;
+    };
+    const down = (e: Key) => alt.keydown(e);
+    const release = (e: Key) => alt.keyup(e);
+    expect(taken(key('Alt'), down)).toBe(true);
+    expect(taken(key('q'), down)).toBe(false);
+    expect(taken(key('Alt', { altKey: false }), release)).toBe(true); // a short tap too
+    expect(taken(key('Alt', { ctrlKey: true }), down)).toBe(false);
+    expect(taken(key('Alt', { altKey: false }), release)).toBe(false); // the end of a press we did not take
+
     hold();
+    expect(taken(key('Alt', { repeat: true }), down)).toBe(true);
     const up = key('Alt', { altKey: false });
     alt.keyup(up);
     expect(up.preventDefault).toHaveBeenCalledOnce();
@@ -114,9 +125,12 @@ describe('HoldAlt', () => {
     expect(onHold).not.toHaveBeenCalled();
   });
 
-  it('AC8: does not start while the user types', () => {
+  it('AC8: does not start while the user types, and leaves the key alone', () => {
     typing = true;
-    hold();
+    const down = key('Alt');
+    alt.keydown(down);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(down.preventDefault).not.toHaveBeenCalled();
     expect(onHold).not.toHaveBeenCalled();
   });
 });

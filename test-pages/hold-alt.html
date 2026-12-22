@@ -33,6 +33,11 @@
       fill('article', 20);
       fill('inner', 12);
       fill('after', 20);
+      // One block far taller than the screen, in many text nodes: single line breaks do not end a paragraph.
+      const huge = document.createElement('div');
+      huge.id = 'huge';
+      for (let n = 1; n <= 200; n++) huge.append(`${n}. ${line}`, document.createElement('br'));
+      document.body.append(huge);
     </script>
   </body>
 </html>

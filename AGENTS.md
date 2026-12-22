@@ -53,7 +53,7 @@ and leave the PR open.
 - Renderers never read storage or listen for settings; only `Controller` does, and it queues switches. A renderer
   that is slow must still never run two `enable()` at once. Renderers never call each other: shared code goes in `core/`.
 - "Hold Alt" mode (`settings.holdAlt`): `enable(settings, hold)` may change only the text in scope, must check `hold.signal.aborted`
-  after every wait, and keeps the line being read in place with `core/anchor.ts`. Without `hold`, a method works as before. See `docs/reference/hold-alt.md`.
+  after every wait, and keeps the line being read in place with `core/anchor.ts`. Without `hold`, a method works as before. See `docs/reference/hold-mode.md`.
 - Adding a method: an entry in `METHOD_OPTIONS` (`utils/settings.ts`), a file in `renderers/`, an entry in `RENDERERS`
   (`renderers/index.ts`). TypeScript fails the build if the last is forgotten.
 - Permissions stay at `storage` only, and the extension makes no network request (the font is read from the package

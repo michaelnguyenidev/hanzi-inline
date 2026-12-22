@@ -16,7 +16,7 @@ export type MethodId = (typeof METHOD_OPTIONS)[number]['id'];
 
 // "Hold Alt" mode: how much of the page shows readings while Alt is held (method D ignores it).
 export const HOLD_SCOPE_OPTIONS = [
-  { id: 'viewport', label: 'Cả phần đang thấy trên màn hình' },
+  { id: 'screen', label: 'Cả phần đang thấy trên màn hình' },
   { id: 'paragraph', label: 'Chỉ đoạn văn dưới con trỏ chuột' },
 ] as const;
 
@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showZhuyin: false,
   showHanViet: false,
   holdAlt: false,
-  holdScope: 'viewport',
+  holdScope: 'screen',
 };
 
 export const STORAGE_KEY = 'settings';

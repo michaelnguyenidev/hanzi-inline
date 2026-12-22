@@ -3,21 +3,24 @@
 Popup: the switch "Chỉ hiện khi giữ Alt" (off by default) and the scope, "Cả phần đang thấy trên màn hình" (default) or
 "Chỉ đoạn văn dưới con trỏ chuột". Stored as `holdAlt` and `holdScope`. The switch works for every method.
 
+Why readings are put in on press instead of being hidden with CSS: [ADR 12](../adr/12-hold-alt-insert-on-press.md).
+
 With it on, the page is as if the extension were not there: no `data-phien-am` element or attribute, no `FontFace`, the
 same body HTML. Holding Alt for 150 ms shows the chosen method; releasing Alt takes it away and puts the page's own
 `Text` objects back.
 
-## The key (`core/hold-alt.ts`)
+## The key (`core/hold-key.ts`)
 
 - Listeners exist only while the switch is on and a method is chosen.
 - Other keys pressed while Alt is down change nothing. A key repeat is not a press.
-- The hold also ends when the window loses focus or the tab is hidden, because the page never sees the release then. If a
+- The hold also ends when the window loses focus, the tab is hidden or the page is left, because the page never sees the release then. If a
   release was lost some other way, the next key or mouse move without Alt ends it. Alt has to be pressed again after that.
 - AltGr does not count: not as its own key, not as a modifier, not as Ctrl+Alt (how some Windows layouts report it). So
   Ctrl followed by Alt does nothing; Alt followed by Ctrl is a normal hold.
 - Nothing starts while the focus is in a text input, a textarea or an editable area, and no key is blocked there.
-- The release that ends a shown hold is `preventDefault`ed, meant to keep Chrome from moving the focus to its menu on Windows and
-  Linux. A tap shorter than 150 ms is left alone. This cannot be tested headless; it is a row of the human checks (#3).
+- An accepted press of Alt and its release are `preventDefault`ed, meant to keep Chrome from moving the focus to its menu on
+  Windows and Linux. So with the switch on, a tap of Alt on a page does not open that menu either. That it works cannot be
+  tested headless; it is a row of the human checks (#3).
 
 ## Switching (`core/controller.ts`)
 
@@ -30,7 +33,7 @@ choosing a method calls its `prepare()`, which loads what it needs (`reading.js`
 
 | Method | Whole screen | Paragraph under the pointer |
 |---|---|---|
-| B1, B2, B3 | text nodes with a part on screen; scrolling adds the ones that come in, and those that leave stay until release | the text nodes of the paragraph; another paragraph replaces it, the space between two keeps the last |
+| B1, B2, B3 | text nodes with a part on screen; scrolling adds the ones that come in, and those that leave stay until release | the text nodes of the paragraph that have a part on screen; scrolling adds more; another paragraph replaces it, the space between two keeps the last |
 | A | same, by marking the parent element of each text node (`data-phien-am="font-text"`) | same |
 | D | not used: the box shows for the word under the pointer, at once on press, then as [usual](tooltip-method.md) | |
 
@@ -45,14 +48,16 @@ offset in its text, which no method changes, so it survives the swap of `Text` n
 
 ## Measured
 
-Headless Chromium, 1280×720, `tests/e2e/hold-alt.spec.ts`; the numbers move with machine load.
+Headless Chromium, 1280×720, `tests/e2e/hold.spec.ts`; the numbers move with machine load.
 
 | What | A | B1, B2, B3 | Bound |
 |---|---|---|---|
-| All text on screen of `long.html` shown, after the 150 ms | 145–266 ms | 43–176 ms; 256 and 299 ms seen once each, first press on a busy machine | 300 ms |
+| All text on screen of `long.html` shown, after the 150 ms: CI runner | 36–42 ms | 15–32 ms | 300 ms |
+| The same on a busy development machine | 145–338 ms | 43–176 ms (256 and 299 ms once each) | 300 ms |
 | Movement of the line on press and on release | 0.5 px | 0 px | 5 px |
 
-For A most of the time is one layout of the whole page: registering a `FontFace` makes Chromium lay out all text again.
+For A most of the time is one layout of the whole page: registering a `FontFace` makes Chromium lay out all text again. That is
+why A can go over the bound when the machine is busy, and why its AC10 test can fail there; read the CI run before looking for a bug.
 
 ## Limits
 

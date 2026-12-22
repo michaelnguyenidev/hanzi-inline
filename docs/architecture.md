@@ -7,7 +7,7 @@
 | `utils/settings.ts` | `Settings` type, `METHOD_OPTIONS`, `normalize`, and the only code that reads or writes `browser.storage.local` |
 | `core/renderer.ts` | the `Renderer { id, enable(settings, hold?), disable(), prepare?() }` contract, `Hold`, `MARKER_ATTR`, `countLeftovers()` |
 | `core/controller.ts` | `Controller`: keeps the active renderer, runs switches one at a time through a promise queue; `press()` / `release()` for "hold Alt" mode |
-| `core/hold-alt.ts`, `core/scope.ts`, `core/anchor.ts` | "hold Alt" mode: when Alt counts as held, which text is in scope, keeping the line being read in place; see [reference/hold-alt.md](reference/hold-alt.md) |
+| `core/hold-key.ts`, `core/scope.ts`, `core/anchor.ts` | "hold Alt" mode: when Alt counts as held, which text is in scope, keeping the line being read in place; see [reference/hold-mode.md](reference/hold-mode.md) |
 | `renderers/` | one file per display method; `index.ts` maps each method id to its renderer |
 | `renderers/font.ts` | method A (`font`): Bpmf Huninn forced on the page's text; see [reference/font-method.md](reference/font-method.md) |
 | `renderers/tooltip.ts` | method D (`tooltip`): hover box in a Shadow DOM; see [reference/tooltip-method.md](reference/tooltip-method.md) |
@@ -38,7 +38,7 @@ Storage is the single source of truth, so a tab opened later, a reloaded tab and
 with no messaging. Any settings change, even only a reading toggle, is a full disable then enable.
 
 With `settings.holdAlt` on, step 3 ends with `prepare()` instead of `enable()`: the page stays untouched until Alt is held
-([reference/hold-alt.md](reference/hold-alt.md)).
+([reference/hold-mode.md](reference/hold-mode.md)).
 
 ## Rules the code relies on
 
@@ -49,9 +49,9 @@ With `settings.holdAlt` on, step 3 ends with `prepare()` instead of `enable()`: 
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-alt.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
+- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-key.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The font tests are in
-  `font.spec.ts`, B1/B2/B3's in `ruby.spec.ts` (one suite run per method), the tooltip tests (T1–T7) in `tooltip.spec.ts`, "hold Alt" mode for every method in `hold-alt.spec.ts`; the font, tooltip and hold-Alt ones save a screenshot to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
+  `font.spec.ts`, B1/B2/B3's in `ruby.spec.ts` (one suite run per method), the tooltip tests (T1–T7) in `tooltip.spec.ts`, "hold Alt" mode for every method in `hold.spec.ts`; the font, tooltip and hold-Alt ones save a screenshot to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
 - `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the font license in the package, and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.

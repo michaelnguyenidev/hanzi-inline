@@ -20,7 +20,7 @@ The page's text is never changed. The method always shows all three readings and
 6. Hidden by: pointer leaving the character or the window, any scroll, Esc (stays hidden until the pointer leaves that character).
 7. `disable()` removes the four listeners, cancels the timers and removes the host: `countLeftovers() === 0`.
 
-In ["hold Alt" mode](hold-alt.md) all of this exists only while Alt is held, and `enable()` shows the box at once for the word
+In ["hold Alt" mode](hold-mode.md) all of this exists only while Alt is held, and `enable()` shows the box at once for the word
 already under the pointer.
 
 ## Isolation

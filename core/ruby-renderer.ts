@@ -130,7 +130,7 @@ export function createRubyRenderer(
 
   // While Alt is held: the text to draw now. In paragraph scope, moving to another paragraph clears the last one.
   function nodesInScope({ hold, scope, anchor }: NonNullable<typeof held>): Text[] {
-    if (scope === 'viewport') return onScreen(collectTextNodes(document.body));
+    if (scope === 'screen') return onScreen(collectTextNodes(document.body));
     const next = paragraphAt(hold.pointer());
     if (!next) return []; // between paragraphs: the last one stays
     if (!sameParagraph(paragraph, next)) {
@@ -139,7 +139,7 @@ export function createRubyRenderer(
       anchor.keep();
       paragraph = next;
     }
-    return next.nodes.filter((n) => isEligibleText(n));
+    return onScreen(next.nodes.filter((n) => isEligibleText(n))); // one huge block is still cut to the screen
   }
 
   // Process the queue in batches; only one drain runs at a time, and it picks up what arrives meanwhile.

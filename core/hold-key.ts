@@ -2,7 +2,7 @@ import type { Point } from './renderer';
 
 // "Hold Alt" mode: decides when Alt counts as held. It only watches; Controller turns the method on and off.
 // Rules (issue #12): held for 150 ms before anything shows; other keys pressed meanwhile change nothing; releasing,
-// or anything that could hide the release from the page (window blur, hidden tab), ends it at once.
+// or anything that could hide the release from the page (window blur, hidden tab, leaving the page), ends it at once.
 
 export const HOLD_MS = 150;
 
@@ -40,10 +40,17 @@ export class HoldAlt {
       this.checkStillDown(e);
       return;
     }
+    if (this.held || this.timer !== null) {
+      if (!this.isTyping(e)) e.preventDefault(); // a repeat of the press we took
+      return;
+    }
     // A repeat is not a new press: after Alt+Tab and back, Alt has to be pressed again.
-    if (e.repeat || this.held || this.timer !== null) return;
+    if (e.repeat) return;
     // AltGr reports key "AltGraph", or Ctrl+Alt on some Windows layouts.
     if (e.ctrlKey || e.getModifierState('AltGraph') || this.isTyping(e)) return;
+    // On Windows and Linux an Alt press the page does not take moves the focus to Chrome's menu when it is released.
+    // Only a press we accept, and its release, are taken; a key in a field never is.
+    e.preventDefault();
     this.timer = setTimeout(() => {
       this.timer = null;
       this.held = true;
@@ -53,9 +60,7 @@ export class HoldAlt {
 
   keyup(e: KeyLike): void {
     if (e.key !== 'Alt') return;
-    // On Windows and Linux an unhandled Alt release moves the focus to Chrome's menu. Only the release that ends a
-    // shown hold is claimed; a short tap keeps its normal effect, and a key typed in a field is never blocked.
-    if (this.held && !this.isTyping(e)) e.preventDefault();
+    if ((this.held || this.timer !== null) && !this.isTyping(e)) e.preventDefault();
     this.end();
   }
 
@@ -77,9 +82,10 @@ export class HoldAlt {
     this.listeners = new AbortController();
     const { signal } = this.listeners;
     const capture = { capture: true, signal } as const;
-    window.addEventListener('keydown', (e) => this.keydown(e), { ...capture, passive: true });
+    window.addEventListener('keydown', (e) => this.keydown(e), capture);
     window.addEventListener('keyup', (e) => this.keyup(e), capture);
     window.addEventListener('blur', (e) => e.target === window && this.end(), capture); // not a blur inside the page
+    window.addEventListener('pagehide', () => this.end(), capture); // the page may come back from the back/forward cache
     document.addEventListener('visibilitychange', () => document.hidden && this.end(), { signal });
     window.addEventListener('mousemove', (e) => {
       // Chrome may send a move of its own when the page shifts under a resting mouse; its altKey is not reliable.

@@ -33,7 +33,7 @@ const movedTextNodes = (page: Page) =>
     .filter(({ node, parent }) => node.parentNode !== parent || !node.isConnected).length);
 
 /** Turns the mode on in the popup, for one method and scope, and waits until the page has what it loads ahead. */
-async function setUp(page: Page, popup: Page, method: Method, scope: 'viewport' | 'paragraph' = 'viewport') {
+async function setUp(page: Page, popup: Page, method: Method, scope: 'screen' | 'paragraph' = 'screen') {
   const ready = method.id === 'font' ? null : page.waitForRequest(/\/reading\.js$/);
   await popup.getByLabel('Phạm vi khi giữ Alt').selectOption(scope);
   await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
@@ -153,7 +153,7 @@ test('AC1: the popup has the switch (off) and the scope (whole screen); both are
   const hold = popup.getByLabel('Chỉ hiện khi giữ Alt');
   const scope = popup.getByLabel('Phạm vi khi giữ Alt');
   await expect(hold).not.toBeChecked();
-  await expect(scope).toHaveValue('viewport');
+  await expect(scope).toHaveValue('screen');
   await expect(scope.locator('option')).toHaveText(['Cả phần đang thấy trên màn hình', 'Chỉ đoạn văn dưới con trỏ chuột']);
   mkdirSync('evidence', { recursive: true });
   await popup.screenshot({ path: 'evidence/hold-alt-popup.png' });
@@ -256,7 +256,7 @@ for (const m of TEXT_METHODS) {
     await expectClean(page, html);
   });
 
-  for (const scope of ['viewport', 'paragraph'] as const) {
+  for (const scope of ['screen', 'paragraph'] as const) {
     test(`[${m.name}] AC11, ${scope}: the line being read moves at most 5 px on press and on release`, async ({ openTestPage, openPopup }, testInfo) => {
       const page = await openTestPage('/hold-alt.html');
       const popup = await openPopup();
@@ -392,6 +392,11 @@ test('AC7: losing the window ends the hold and only a new press shows readings a
   // Playwright keeps every page focused, so the event Alt+Tab causes is sent by hand; the key stays down.
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expectClean(page, html);
+  await page.keyboard.up('Alt');
+  await page.keyboard.down('Alt');
+  await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(40);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // leaving the page, to be kept for "back"
+  await expectClean(page, html);
   await page.keyboard.down('Alt'); // already down: a repeat, as after coming back with Alt still held
   await page.waitForTimeout(400);
   await expectClean(page, html);
@@ -524,6 +529,24 @@ test('the paragraph scope reads <br><br> as a border inside one block', async ({
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await expect.poll(shown).toBe('第二段的文字在這裡');
   await page.keyboard.up('Alt');
+});
+
+test('AC6, paragraph: a block taller than the screen is read only where it is on screen, and scrolling adds to it', async ({ openTestPage, openPopup }) => {
+  const page = await openTestPage('/hold-alt.html');
+  const popup = await openPopup();
+  await setUp(page, popup, B1, 'paragraph');
+  await page.evaluate(() => document.querySelector('#huge')!.scrollIntoView());
+  await page.mouse.move(100, 300);
+  const lines = () => page.locator(`#huge > span[${MARKER}]`).count();
+  await page.keyboard.down('Alt');
+  await expect.poll(lines).toBeGreaterThan(5);
+  await page.waitForTimeout(300);
+  const first = await lines();
+  expect(first).toBeLessThan(60); // of 200
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(lines).toBeGreaterThan(first);
+  await page.keyboard.up('Alt');
+  await expect.poll(() => markerIds(page)).toEqual([]);
 });
 
 test('AC11: inside a scrolling area, the area is scrolled to keep the line under the pointer', async ({ openTestPage, openPopup }) => {

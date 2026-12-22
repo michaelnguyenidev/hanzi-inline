@@ -122,7 +122,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
     const next = now.scope === 'paragraph' ? paragraphAt(now.hold.pointer()) : null;
     if (now.scope === 'paragraph' && !next) return; // between paragraphs: the last one stays
     const nodes = next
-      ? next.nodes.filter((n) => isEligibleText(n, HOLD_SKIP))
+      ? onScreen(next.nodes.filter((n) => isEligibleText(n, HOLD_SKIP)))
       : onScreen(collectTextNodes(document.body, HOLD_SKIP));
     // Load first, change the page after: the font appears once, with its real size.
     const loaded = await readyFaces(nodes.map((n) => n.data).join(''));

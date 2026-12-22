@@ -19,7 +19,7 @@ describe('normalize', () => {
       showZhuyin: false,
       showHanViet: false,
       holdAlt: false,
-      holdScope: 'viewport',
+      holdScope: 'screen',
     });
   });
 
@@ -30,7 +30,7 @@ describe('normalize', () => {
       showZhuyin: true,
       showHanViet: false,
       holdAlt: false,
-      holdScope: 'viewport',
+      holdScope: 'screen',
     });
   });
 

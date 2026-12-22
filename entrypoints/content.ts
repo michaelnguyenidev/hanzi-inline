@@ -1,5 +1,5 @@
 import { Controller } from '../core/controller';
-import { HoldAlt } from '../core/hold-alt';
+import { HoldAlt } from '../core/hold-key';
 import { loadSettings, onSettingsChanged, type Settings } from '../utils/settings';
 
 export default defineContentScript({
