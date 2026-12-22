@@ -16,7 +16,7 @@
 | `core/text-nodes.ts` | shared walk for text-replacing methods: eligible Han text nodes, `SKIP_SELECTOR` |
 | `core/batch.ts` | `runInBatches`: time-sliced processing with an injected clock and pause (pure) |
 | `core/unicode-range.ts` | parse CSS `unicode-range` and map text to font chunks (used by `font.ts`) |
-| `core/reading/` | pure reading lookup (`lookup(text)`): traditional to simplified, `pinyin-pro`, override tables, zhuyin; no DOM; see [reference/reading-core.md](reference/reading-core.md) |
+| `core/reading/` | pure reading lookup (`lookup(text)`): traditional to simplified, `pinyin-pro`, override tables, zhuyin with a Taiwan layer; no DOM; see [reference/reading-core.md](reference/reading-core.md) |
 | `entrypoints/reading.ts`, `core/reading-loader.ts` | the reading core built as its own web-accessible file `reading.js`, and the loader B1/B2/B3 and D call in `enable()`; the content script does not bundle the core ([ADR 11](adr/11-lazy-reading-core.md)) |
 | `wxt.config.ts` | also copies the font chunks and license into the package and passes the chunk list to the renderer at build time |
 | `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change |
@@ -44,9 +44,9 @@ with no messaging. Any settings change, even only a reading toggle, is a full di
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`).
+- `tests/unit/` (Vitest): `normalize`, the controller with slow fake renderers (no overlap, error recovery), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The font tests are in
   `font.spec.ts`, B1/B2/B3's in `ruby.spec.ts` (one suite run per method), the tooltip tests (T1–T7) in `tooltip.spec.ts`; the font and tooltip ones save a screenshot to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
-- `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the font license in the package, and a byte budget on the content script (the reading core must not be bundled into it).
+- `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the font license in the package, and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.
