@@ -14,11 +14,27 @@ export const METHOD_OPTIONS = [
 
 export type MethodId = (typeof METHOD_OPTIONS)[number]['id'];
 
+// How B2 (`ruby-zhuyin`) draws: where the zhuyin goes, and the font of the characters it annotates.
+export const ZHUYIN_POSITION_OPTIONS = [
+  { id: 'side', label: 'Bên phải' },
+  { id: 'top', label: 'Trên đầu' },
+] as const;
+
+export const ZHUYIN_FONT_OPTIONS = [
+  { id: 'page', label: 'Giữ font của trang' },
+  { id: 'lishu', label: 'Lệ thư' },
+] as const;
+
+export type ZhuyinPosition = (typeof ZHUYIN_POSITION_OPTIONS)[number]['id'];
+export type ZhuyinFont = (typeof ZHUYIN_FONT_OPTIONS)[number]['id'];
+
 export interface Settings {
   method: MethodId;
   showPinyin: boolean;
   showZhuyin: boolean;
   showHanViet: boolean;
+  zhuyinPosition: ZhuyinPosition;
+  zhuyinFont: ZhuyinFont;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,16 +42,20 @@ export const DEFAULT_SETTINGS: Settings = {
   showPinyin: true,
   showZhuyin: false,
   showHanViet: false,
+  zhuyinPosition: 'side',
+  zhuyinFont: 'page',
 };
 
 export const STORAGE_KEY = 'settings';
 
-// Merge stored data with the defaults and drop method ids that no longer exist.
+// Merge stored data with the defaults; drop method ids that no longer exist and unknown B2 options.
 export function normalize(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Partial<Settings>) : {};
   const merged: Settings = { ...DEFAULT_SETTINGS, ...stored };
-  const known = METHOD_OPTIONS.some((m) => m.id === merged.method);
-  return known ? merged : { ...merged, method: 'off' };
+  if (!METHOD_OPTIONS.some((m) => m.id === merged.method)) merged.method = 'off';
+  if (!ZHUYIN_POSITION_OPTIONS.some((o) => o.id === merged.zhuyinPosition)) merged.zhuyinPosition = DEFAULT_SETTINGS.zhuyinPosition;
+  if (!ZHUYIN_FONT_OPTIONS.some((o) => o.id === merged.zhuyinFont)) merged.zhuyinFont = DEFAULT_SETTINGS.zhuyinFont;
+  return merged;
 }
 
 export async function loadSettings(): Promise<Settings> {

@@ -10,8 +10,8 @@ toggles: it always shows zhuyin.
 
 1. **Build** (`wxt.config.ts`): the package's 104 woff2 chunks (split by `unicode-range`) and its license are copied to
    `fonts/bpmf-huninn/`. The chunk list (file + range) is read from the package's own `400.css` and passed to the
-   renderer as the build constant `__BPMF_CHUNKS__`. These files and the reading core `reading.js` (not used by A) are
-   the only `web_accessible_resources`.
+   renderer as the build constant `__BPMF_CHUNKS__`. These files, B2's clerical-script font and the reading core
+   `reading.js` (neither used by A) are the only `web_accessible_resources`.
 2. **`enable()`**:
    - Reads the computed font of every `input, textarea, [contenteditable], pre, code` (outermost ones only), then adds one
      `<style data-phien-am="font">` with `*:not(<those>, [contenteditable] *, pre *, code *) { font-family: "Bpmf Huninn" !important }`
@@ -20,7 +20,8 @@ toggles: it always shows zhuyin.
    - Registers one `FontFace` per chunk on `document.fonts`, by extension URL. The browser fetches a chunk only when text
      in its range is drawn.
    - Scans the page's text, finds the chunks it needs, and waits until they are loaded. If the browser cannot load one by
-     URL, it is read with `fetch` in the content script and registered again from the bytes.
+     URL, it is read with `fetch` in the content script and registered again from the bytes (`core/extension-font.ts`,
+     shared with B2).
    - Logs one line `[phien-am] font: N chunk(s) needed; X by url, Y by bytes`.
 3. **`disable()`** removes the `<style>`, the `data-phien-am` attributes it set and every `FontFace` it added.
 
@@ -47,4 +48,5 @@ browser's font requests) and checks the fallback loads the font and that turning
 
 ## Size
 
-The zip is about 2.8 MB (the fonts are most of it; the figure is printed by CI in the "Zip" step).
+The zip is about 6.3 MB: B2's clerical-script font is about half of it, A's chunks most of the rest. CI prints the figure in the
+"Zip" step.

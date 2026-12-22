@@ -1,0 +1,18 @@
+教育部隸書 (TW-MOE-Li), Version 3.00, June 2019
+標示：中華民國教育部
+Credit: Ministry of Education, Republic of China (Taiwan) — 中華民國教育部
+
+License: Creative Commons Attribution-NoDerivs 3.0 Taiwan (CC BY-ND 3.0 TW)
+授權：創用CC 姓名標示-禁止改作 3.0 臺灣
+  Deed:       https://creativecommons.org/licenses/by-nd/3.0/tw/
+  Legal code: https://creativecommons.org/licenses/by-nd/3.0/tw/legalcode
+
+The license statement inside the font file (name table, copyright entry):
+
+  (c)本字形檔採用創用CC姓名標示-禁止改作 3.0 臺灣版授權。如需引用，請標示中華民國教育部。
+  (c) This license allows for redistribution, commercial and non-commercial, as long as it is passed along unchanged and in whole, with credit to MOE.
+
+Source: https://language.moe.gov.tw/material/info?m=9fe3fb11-c3d5-41f2-b029-6d18a2c2fd0d
+
+TW-MOE-Li.ttf next to this file is the Ministry's own file, byte for byte. Only its file name was changed.
+SHA-256: f0ba5eda31727ad89cc0b1f6b9a7dfda02f061fa101c18548b6f8ea0145c108b
