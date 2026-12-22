@@ -84,6 +84,20 @@ test('T2: the word and its readings follow the pointer, and a polyphone takes it
   await expect(page.locator(`${BOX} .row`).nth(2)).toHaveText(/Hán Việt\s*trưởng đại/);
 });
 
+test('#14: the box shows Mainland pinyin next to Taiwan zhuyin', async ({ openTestPage, openPopup }) => {
+  const page = await openTestPage(PAGE);
+  const popup = await openPopup();
+  await enableTooltip(popup);
+  await expect.poll(() => markerIds(page)).toEqual(['tooltip']);
+
+  await hover(page, '#taiwan', 3); // 圾 in 垃圾
+  await expect(page.locator(`${BOX} .word`)).toHaveText('垃圾');
+  await expect(page.locator(`${BOX} .row`).nth(0)).toHaveText(/Pinyin\s*lā jī/);
+  await expect(page.locator(`${BOX} .row`).nth(1)).toHaveText(/Zhuyin\s*ㄌㄜˋ ㄙㄜˋ/);
+  mkdirSync('evidence', { recursive: true });
+  await page.screenshot({ path: 'evidence/tooltip-taiwan.png' }); // evidence for the reviewer, git-ignored
+});
+
 test('T3: leaving the character, scrolling or Esc hides the box; a non-Han character shows nothing', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage(PAGE);
   const popup = await openPopup();

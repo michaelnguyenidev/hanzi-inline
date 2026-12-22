@@ -3,7 +3,8 @@
 A pure function for methods B, C, D: `lookup(text)` returns one entry per code point of `text`, in order:
 `{ char, isHan, pinyin, zhuyin, hanViet }`. Non-Han characters (Latin, digits, punctuation) pass through with `pinyin` and
 `zhuyin` set to `null` and `hanViet` empty. Joining the `char` fields gives the input back. It reads no DOM, no storage, and makes no
-network request. Standard: Mainland.
+network request. Standard: Mainland for the pinyin and the Hán Việt, Taiwan for the zhuyin of traditional text ([ADR 14](../adr/14-taiwan-zhuyin.md)).
+So one entry can hold `lā` and `ㄌㄜˋ` (垃): a regional difference, not a mistake.
 
 ## Steps
 
@@ -13,11 +14,10 @@ network request. Standard: Mainland.
    The simplified text is only used to look the reading up; `char` is always the original.
 2. **`pinyin-pro`** reads the simplified text (`toneType: 'symbol'`, tone marks; neutral tone has no mark). It matches
    words by itself, no segmenter needed. Before the lookup, `index.ts` loads the override layers with `customPinyin`.
-3. **`overrides.ts`** (Mainland) and **`taiwan.ts`** (Taiwan, empty on purpose): simplified phrase to pinyin, one
-   syllable per character. The Taiwan layer is merged last so it wins; it is the place to hang a Taiwan standard later.
-   Each row in `overrides.ts` needs a sentence in `tests/fixtures/polyphones.json` that contains it
-   (a unit test checks that).
+3. **`MAINLAND_OVERRIDES`** in `overrides.ts`: simplified phrase to pinyin, one syllable per character.
+   Each row needs a sentence in `tests/fixtures/polyphones.json` that contains it (a unit test checks that).
 4. **`zhuyin.ts`**: pinyin syllable to zhuyin by table. First tone has no mark, neutral tone is `˙` before the syllable.
+   This is the Mainland zhuyin; step 6 lays the Taiwan one over it.
 5. **`hanviet.ts`**: `hanViet: string[]` (the default reading first), looked up by the **original character plus its pinyin**,
    so 長 zhǎng is `trưởng` and 長 cháng is `trường`. The pinyin is turned into the data's key first (`zhǎng` to `zhang3`, `lǜ` to `lu:4`,
    neutral tone to `5`). A character the data reads one way whatever the pinyin (key `*`) answers for any pinyin. No match: empty list.
@@ -25,9 +25,35 @@ network request. Standard: Mainland.
    [ph0ngp/hanviet-pinyin-wordlist](https://github.com/ph0ngp/hanviet-pinyin-wordlist) (MIT, notice in `THIRD_PARTY_NOTICES.md`) and committed;
    do not edit it by hand. The source has traditional characters only, so the script adds each simplified form as an alias key
    (`opencc-js/t2cn`, merged when several traditional characters share one: 干 from 幹 乾 干). There is no Hán Việt override table yet.
+6. **`zhuyin-tw.ts`**: the Taiwan layer, below. It changes `zhuyin` only.
 
 If `pinyin-pro` ever returns a different number of items than code points, the lookup falls back to one call per
 character, so a position can never shift.
+
+## Taiwan zhuyin
+
+`zhuyin-tw-rule.ts` holds the rule, `zhuyin-tw-data.ts` the data, `zhuyin-tw.ts` joins them. For each character:
+
+1. If the text (what one `lookup` call gets: a text node for B, a window around the pointer for D) has any character that only
+   simplified writing uses (国, 这), all of it keeps the core's zhuyin. A text with none counts as traditional, so 星期 alone is read the Taiwan way on a simplified page too.
+2. 一 and 不 keep the core's reading: the source mixes their tone changes into its phrases.
+3. If any phrase of 2 to 8 characters over the character allows the core's reading, that reading stays, because the core knows the
+   context. Taking the longest phrase alone fails: in 他很好學, 很好 would hide 好學 (ㄏㄠˋ).
+4. Otherwise the longest phrase decides (its first reading), then the character table, then the core.
+
+`TAIWAN_ZHUYIN_OVERRIDES` in `overrides.ts` (traditional phrase to zhuyin) replaces the dictionary's readings of a phrase. Each row
+needs a sentence in `tests/fixtures/zhuyin-taiwan.json`.
+
+The data is **generated** by `node scripts/build-zhuyin-tw.mjs <McBopomofo Source/Data dir> <source commit sha>` from
+[openvanilla/McBopomofo](https://github.com/openvanilla/McBopomofo) (MIT) and committed; do not edit it by hand. It keeps
+2,434 characters whose Mainland reading Taiwan does not use, 11,891 phrases of the dictionary's 148,399 rows, and 3,199
+simplified-only characters. A phrase is kept when the layer would get it wrong without it, when it lies inside such a phrase, or when
+it is a two-character word that 20 or more kept phrases can cut into (教的 would take 宗教的 apart). The script runs the same rule file as the extension,
+so a change to the rule, to `MAINLAND_OVERRIDES` or to `pinyin-pro` means running it again.
+
+Measured on 137,168 Han characters of Chinese Wikipedia (Taiwan variant): the layer changes 2,743 of them (2%), and 55 answers differ from the same
+rule run on the whole dictionary. The dictionary belongs to an input method, not to Taiwan's Ministry of Education, so a few of its readings
+are debatable (從而 ㄗㄨㄥˋ).
 
 ## Accuracy
 
@@ -50,8 +76,8 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 
 ## Size
 
-The core is not in the content script. It is built as its own file, `reading.js` (581,470 bytes, 269,851 gzipped; the Hán Việt
-data `hanviet-data.ts` is about 210 KB of it), and B1/B2/B3 and D import it through `core/reading-loader.ts` when they are
+The core is not in the content script. It is built as its own file, `reading.js` (1,000,681 bytes, 399,728 with `gzip -9`; before the
+Taiwan zhuyin data of #14 it was 581,470 and 269,851), and B1/B2/B3 and D import it through `core/reading-loader.ts` when they are
 turned on; Tắt and A never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
 
 | content script | bytes | gzipped |
@@ -61,3 +87,4 @@ turned on; Tắt and A never load it. Why and how: [ADR 11](../adr/11-lazy-readi
 
 `pnpm check:manifest` fails if the content script grows past 150,000 bytes, so a value import of `core/reading` from code
 the content script reaches (which bundles the core back in) does not go unnoticed. Code there imports types only.
+It also fails if `reading.js` gzipped passes 419,851 bytes (150,000 over its size before #14).
