@@ -24,14 +24,20 @@ function readFontChunks(): { file: string; range: string }[] {
 
 const fontChunks = readFontChunks();
 
+// TW-MOE-Li, the clerical-script font of B2: CC BY-ND, so the Ministry's file is packaged as it is, with its license.
+const LISHU_DIR = 'fonts/tw-moe-li';
+const LISHU_FILES = ['TW-MOE-Li.ttf', 'LICENSE.txt'];
+
 export default defineConfig({
   manifest: {
     name: 'Phiên âm chữ Hán',
     description: 'Hiển thị pinyin, zhuyin và Hán Việt trực tiếp trên trang web.',
     permissions: ['storage'],
-    // Only the font chunks and the reading core (`entrypoints/reading.ts`) are exposed to pages, so the content
-    // script can load them; the core is loaded only when a method that needs it is on (core/reading-loader.ts).
-    web_accessible_resources: [{ resources: [`${FONT_PUBLIC_DIR}/*.woff2`, 'reading.js'], matches: ['<all_urls>'] }],
+    // Only the fonts and the reading core (`entrypoints/reading.ts`) are exposed to pages, so the content script can
+    // load them; the core is loaded only when a method that needs it is on (core/reading-loader.ts).
+    web_accessible_resources: [
+      { resources: [`${FONT_PUBLIC_DIR}/*.woff2`, `${LISHU_DIR}/TW-MOE-Li.ttf`, 'reading.js'], matches: ['<all_urls>'] },
+    ],
   },
   vite: () => ({
     define: { __BPMF_CHUNKS__: JSON.stringify(fontChunks) },
@@ -43,6 +49,9 @@ export default defineConfig({
       }
       // The OFL requires the license text to travel with the font.
       files.push({ absoluteSrc: path.join(fontPackage, 'LICENSE'), relativeDest: `${FONT_PUBLIC_DIR}/LICENSE.txt` });
+      for (const file of LISHU_FILES) {
+        files.push({ absoluteSrc: path.resolve('assets', LISHU_DIR, file), relativeDest: `${LISHU_DIR}/${file}` });
+      }
     },
   },
 });
