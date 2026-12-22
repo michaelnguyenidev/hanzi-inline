@@ -16,7 +16,7 @@ runs for each, and for B2 once per look).
 
 - Every page text node that holds a Han character is replaced by `<span data-phien-am="<id>">` holding plain text
   runs and one `<ruby data-phien-am="<id>">字<rt data-rt="zì"></rt></ruby>` per Han character. The annotation comes
-  from `lookup(text)` (the reading core, Mainland standard) through the method's `annotate`. `enable()` first loads the
+  from `lookup(text)` (the [reading core](reading-core.md): Mainland pinyin and Hán Việt, Taiwan zhuyin) through the method's `annotate`. `enable()` first loads the
   core (`core/reading-loader.ts`, see [ADR 11](../adr/11-lazy-reading-core.md)); a failed load leaves the page untouched.
 - **Copy stays clean.** The `<rt>` is empty; a style added by the method draws the annotation with `rt::before { content: attr(data-rt) }`
   and sets `user-select: none; pointer-events: none` on it. So `textContent`, `Selection.toString()` and the clipboard
@@ -66,10 +66,10 @@ B2 on the same page, by look (three runs each, the machine shared with other wor
 
 | Look | Whole pass | Longest batch | Longest gap |
 |---|---|---|---|
-| side, page font | 8.9–11.1 s | 24–39 ms | 161–224 ms |
-| side, clerical script | 8.4–14.5 s | 22–42 ms | 171–247 ms |
-| top, page font | 4.1–5.0 s | 28–52 ms | 134–232 ms |
-| top, clerical script | 3.9–4.4 s | 20–25 ms | 130–173 ms |
+| side, page font | 8.4–15.9 s | 47–91 ms | 179–219 ms |
+| side, clerical script | 8.2–11.4 s | 41–69 ms | 173–217 ms |
+| top, page font | 4.1–6.2 s | 46–57 ms | 153–233 ms |
+| top, clerical script | 4.2–7.3 s | 48–94 ms | 161–188 ms |
 
 At the side, a paragraph of 16 px text with `line-height: 24px` grows from 48 to 50 px over two lines.
 

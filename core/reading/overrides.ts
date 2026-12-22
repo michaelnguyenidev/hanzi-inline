@@ -15,3 +15,14 @@ export const MAINLAND_OVERRIDES: Record<string, string> = {
   调整: 'tiáo zhěng',
   银行: 'yín háng',
 };
+
+/**
+ * Fixes for the Taiwan zhuyin. Key: the phrase as written in TRADITIONAL characters. Value: zhuyin, one syllable per
+ * character, space-separated, neutral tone first (`˙ㄉㄜ`). A row replaces the dictionary's readings of that phrase.
+ * Every row must be proved by a sentence in `tests/fixtures/zhuyin-taiwan.json` (`tests/unit/zhuyin-tw.test.ts` checks it).
+ */
+export const TAIWAN_ZHUYIN_OVERRIDES: Record<string, string> = {
+  明朝: 'ㄇㄧㄥˊ ㄔㄠˊ',
+  端的: 'ㄉㄨㄢ ˙ㄉㄜ',
+  藏起來: 'ㄘㄤˊ ㄑㄧˇ ㄌㄞˊ',
+};

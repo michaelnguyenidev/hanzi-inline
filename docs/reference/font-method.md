@@ -48,5 +48,5 @@ browser's font requests) and checks the fallback loads the font and that turning
 
 ## Size
 
-The zip is about 6.3 MB: B2's clerical-script font is about half of it, A's chunks most of the rest. CI prints the figure in the
+The zip is about 6.4 MB: B2's clerical-script font is about half of it, A's chunks most of the rest. CI prints the figure in the
 "Zip" step.

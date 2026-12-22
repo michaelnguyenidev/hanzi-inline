@@ -1,9 +1,10 @@
 // The built manifest may ask for `storage` and nothing else, the only host match is the content script's,
 // and the only web-accessible files are the font chunks, the clerical-script font and the reading core `reading.js` (each
-// font's license ships next to it but is not exposed). The clerical-script font must be the Ministry's file, byte for byte. The content script must not bundle the reading core: it runs on every
-// page, and the core is loaded only when a method needs it (core/reading-loader.ts). Run after `pnpm build`.
+// font's license ships next to it but is not exposed). The clerical-script font must be the Ministry's file, byte for
+// byte. The content script must not bundle the reading core: it runs on every page, and the core is loaded only when a method needs it (core/reading-loader.ts). Run after `pnpm build`.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 
 const OUT = '.output/chrome-mv3';
 const FONT_DIR = 'fonts/bpmf-huninn';
@@ -14,11 +15,13 @@ const LISHU_SHA256 = 'f0ba5eda31727ad89cc0b1f6b9a7dfda02f061fa101c18548b6f8ea014
 const LISHU_CREDIT = '中華民國教育部';
 const READING_FILE = 'reading.js';
 const CONTENT_FILE = 'content-scripts/content.js';
-// The content script is about 106 KB without the reading core and about 680 KB with it; the core alone is
-// about 580 KB. A content script over this budget has the core (or something as large) bundled back in.
+// The content script is about 106 KB without the reading core and about 1.1 MB with it; the core alone is
+// about 1 MB. A content script over this budget has the core (or something as large) bundled back in.
 const CONTENT_BUDGET = 150_000;
 // Far below the real core; a reading.js under this is not the core.
 const READING_MIN = 300_000;
+// Gzipped: 269,851 bytes before the Taiwan zhuyin data, which may add 150,000 (#14).
+const READING_GZIP_BUDGET = 269_851 + 150_000;
 const manifest = JSON.parse(readFileSync(`${OUT}/manifest.json`, 'utf8'));
 const errors = [];
 
@@ -47,6 +50,10 @@ if (contentBytes > CONTENT_BUDGET) {
 }
 const readingBytes = existsSync(`${OUT}/${READING_FILE}`) ? statSync(`${OUT}/${READING_FILE}`).size : 0;
 if (readingBytes < READING_MIN) errors.push(`${READING_FILE} is ${readingBytes} bytes: the reading core is missing from the package`);
+const readingGzip = readingBytes > 0 ? gzipSync(readFileSync(`${OUT}/${READING_FILE}`)).length : 0;
+if (readingGzip > READING_GZIP_BUDGET) {
+  errors.push(`${READING_FILE} is ${readingGzip} bytes gzipped, over the ${READING_GZIP_BUDGET} budget: did the generated reading data grow?`);
+}
 
 const fontFiles = existsSync(`${OUT}/${FONT_DIR}`) ? readdirSync(`${OUT}/${FONT_DIR}`) : [];
 const chunks = fontFiles.filter((f) => f.endsWith('.woff2'));
@@ -73,5 +80,5 @@ if (errors.length > 0) {
 }
 console.log(
   `check-manifest: ok (permissions: storage; 1 content script, ${contentBytes} bytes; ` +
-    `web-accessible: ${chunks.length} font chunks + ${LISHU_FILE} + ${READING_FILE}, ${readingBytes} bytes)`,
+    `web-accessible: ${chunks.length} font chunks + ${LISHU_FILE} + ${READING_FILE}, ${readingBytes} bytes, ${readingGzip} gzipped)`,
 );

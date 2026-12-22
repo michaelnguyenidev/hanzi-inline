@@ -7,4 +7,6 @@ Read `architecture.md` first.
 - [reference/tooltip-method.md](reference/tooltip-method.md) — method D: the hover box, word boundaries, how its style is isolated, limits
 - [reference/ruby-methods.md](reference/ruby-methods.md) — methods B1 (pinyin), B2 (zhuyin), B3 (Hán Việt): one shared ruby walker, how copy stays clean, B2 at the side and in clerical script, batch processing, what was measured on a long page and a framework-like page
 - [reference/reading-core.md](reference/reading-core.md) — the pure reading lookup for B, C, D: steps, override tables, accuracy, size
+- [reference/ruby-methods.md](reference/ruby-methods.md) — methods B1 (pinyin), B2 (zhuyin), B3 (Hán Việt): one shared ruby walker, how copy stays clean, batch processing, what was measured on a long page and a framework-like page
+- [reference/reading-core.md](reference/reading-core.md) — the pure reading lookup for B, C, D: steps, override tables, the Taiwan zhuyin layer, accuracy, size
 - [adr/README.md](adr/README.md) — decisions, one file each
