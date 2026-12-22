@@ -1,5 +1,6 @@
 import { MARKER_ATTR, type Renderer } from '../core/renderer';
-import { loadReading, type Lookup, type ReadingApi } from '../core/reading-loader';
+import { loadReading, warmReading, type Lookup, type ReadingApi } from '../core/reading-loader';
+import { caretAt } from '../core/scope';
 import { throttle } from '../core/throttle';
 import { wordAround } from '../core/word';
 
@@ -31,19 +32,6 @@ interface Target {
 }
 
 const sameTarget = (a: Target | null, b: Target | null) => a !== null && b !== null && a.node === b.node && a.index === b.index;
-
-function caretAt(x: number, y: number): { node: Node; offset: number } | null {
-  const doc = document as Document & {
-    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
-    caretRangeFromPoint?: (x: number, y: number) => Range | null;
-  };
-  if (doc.caretPositionFromPoint) {
-    const p = doc.caretPositionFromPoint(x, y);
-    return p ? { node: p.offsetNode, offset: p.offset } : null;
-  }
-  const r = doc.caretRangeFromPoint?.(x, y);
-  return r ? { node: r.startContainer, offset: r.startOffset } : null;
-}
 
 // The caret sits BETWEEN characters, so the one under the pointer is the one after it or the one before it:
 // the one whose box really contains the point wins (so empty space at the end of a line is not a hit).
@@ -162,9 +150,11 @@ export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Re
 
   return {
     id: 'tooltip',
-    async enable() {
+    prepare: () => warmReading(load),
+    async enable(_settings, hold) {
       // Load the core before touching the page: a failed load leaves nothing behind.
       lookup = (await load()).lookup;
+      if (hold?.signal.aborted) return; // Alt was released during the load
       host = document.createElement('div');
       host.setAttribute(MARKER_ATTR, 'tooltip');
       // CSSOM calls, not a style attribute string: a page CSP without 'unsafe-inline' does not block them.
@@ -220,6 +210,15 @@ export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Re
         document.removeEventListener('keydown', onKey, opts);
         window.removeEventListener('scroll', onScroll, opts);
       };
+
+      // Alt is held: that was the wait. Show the word already under the pointer without another one.
+      const at = hold?.pointer();
+      const target = at ? targetAt(at.x, at.y) : null;
+      if (at && target) {
+        point = at;
+        current = target;
+        show(target);
+      }
     },
     disable() {
       removeListeners?.();

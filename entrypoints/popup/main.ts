@@ -1,6 +1,6 @@
-import { METHOD_OPTIONS, loadSettings, saveSettings } from '../../utils/settings';
+import { HOLD_SCOPE_OPTIONS, METHOD_OPTIONS, loadSettings, saveSettings, type HoldScope } from '../../utils/settings';
 
-const TOGGLES = ['showPinyin', 'showZhuyin', 'showHanViet'] as const;
+const TOGGLES = ['showPinyin', 'showZhuyin', 'showHanViet', 'holdAlt'] as const;
 
 async function init() {
   const settings = await loadSettings();
@@ -24,6 +24,11 @@ async function init() {
     input.checked = settings[key];
     input.addEventListener('change', () => void saveSettings({ [key]: input.checked }));
   }
+
+  const scope = document.querySelector<HTMLSelectElement>('select[name="holdScope"]')!;
+  scope.append(...HOLD_SCOPE_OPTIONS.map((o) => new Option(o.label, o.id)));
+  scope.value = settings.holdScope;
+  scope.addEventListener('change', () => void saveSettings({ holdScope: scope.value as HoldScope }));
 }
 
 void init();

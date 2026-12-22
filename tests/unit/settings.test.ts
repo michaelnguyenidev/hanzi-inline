@@ -18,6 +18,8 @@ describe('normalize', () => {
       showPinyin: true,
       showZhuyin: false,
       showHanViet: false,
+      holdAlt: false,
+      holdScope: 'viewport',
     });
   });
 
@@ -27,6 +29,8 @@ describe('normalize', () => {
       showPinyin: true,
       showZhuyin: true,
       showHanViet: false,
+      holdAlt: false,
+      holdScope: 'viewport',
     });
   });
 
@@ -36,5 +40,10 @@ describe('normalize', () => {
       method: 'off',
       showHanViet: true,
     });
+  });
+
+  it('#12 AC1: keeps the stored hold-Alt choice, and reads an unknown value as the default', () => {
+    expect(normalize({ holdAlt: true, holdScope: 'paragraph' })).toEqual({ ...DEFAULT_SETTINGS, holdAlt: true, holdScope: 'paragraph' });
+    expect(normalize({ holdAlt: 'yes', holdScope: 'everything' })).toEqual(DEFAULT_SETTINGS);
   });
 });

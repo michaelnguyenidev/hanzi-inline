@@ -111,4 +111,108 @@ describe('Controller', () => {
     await controller.apply(settings('dummy-a'));
     expect(logger.error).not.toHaveBeenCalled();
   });
+
+  describe('hold Alt (#12)', () => {
+    const held = (method: MethodId): Settings => ({ ...settings(method), holdAlt: true });
+    const pointer = () => null;
+
+    function setUp(renderer?: Partial<Renderer>) {
+      const page = new Set<string>();
+      const state = { running: 0, maxRunning: 0 };
+      const logger = silentLogger();
+      const controller = new Controller({
+        renderers: { 'dummy-a': { ...slowRenderer('dummy-a', page, state), ...renderer } },
+        logger,
+        countLeftovers: () => page.size,
+      });
+      return { page, state, logger, controller };
+    }
+
+    it('AC3-AC5: choosing a method only prepares it; it is on from press to release', async () => {
+      const prepare = vi.fn();
+      const { page, controller } = setUp({ prepare });
+      await controller.apply(held('dummy-a'));
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(page.size).toBe(0);
+      await controller.press(pointer);
+      expect([...page]).toEqual(['dummy-a']);
+      await controller.release();
+      expect(page.size).toBe(0);
+    });
+
+    it('AC2: with the switch off, enable() gets no hold, and press and release change nothing', async () => {
+      const page = new Set<string>();
+      const enable = vi.fn(() => void page.add('on'));
+      const disable = vi.fn(() => void page.clear());
+      const prepare = vi.fn();
+      const { controller } = setUp({ enable, disable, prepare });
+      await controller.apply(settings('dummy-a'));
+      expect(enable).toHaveBeenCalledWith(settings('dummy-a'), undefined);
+      expect(prepare).not.toHaveBeenCalled();
+      await controller.release();
+      expect([...page]).toEqual(['on']);
+    });
+
+    it('AC9: 10 quick presses never overlap and end clean', async () => {
+      const { page, state, logger, controller } = setUp();
+      await controller.apply(held('dummy-a'));
+      const all: Promise<void>[] = [];
+      for (let i = 0; i < 10; i++) {
+        all.push(controller.press(pointer));
+        if (i % 3 === 0) await sleep(2); // some releases arrive while enable() runs, some while it is queued
+        all.push(controller.release());
+      }
+      await Promise.all(all);
+      expect(state.maxRunning).toBe(1);
+      expect(page.size).toBe(0);
+      expect(logger.warn).not.toHaveBeenCalled();
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('AC9: a release during enable() aborts its signal at once, before the queued disable()', async () => {
+      const seen: string[] = [];
+      const { controller } = setUp({
+        async enable(_settings, hold) {
+          hold!.signal.addEventListener('abort', () => seen.push('abort'));
+          await sleep(20);
+          seen.push(hold!.signal.aborted ? 'stopped' : 'shown');
+        },
+        disable: () => void seen.push('disable'),
+      });
+      await controller.apply(held('dummy-a'));
+      void controller.press(pointer);
+      await sleep(5);
+      const released = controller.release();
+      expect(seen).toEqual(['abort']);
+      await released;
+      expect(seen).toEqual(['abort', 'stopped', 'disable']);
+    });
+
+    it('a press released while still queued never calls enable()', async () => {
+      const enable = vi.fn();
+      const { controller } = setUp({ enable });
+      await controller.apply(held('dummy-a'));
+      void controller.press(pointer);
+      await controller.release();
+      expect(enable).not.toHaveBeenCalled();
+    });
+
+    it('turning the switch off while Alt is held leaves the method on for good', async () => {
+      const { page, controller } = setUp();
+      await controller.apply(held('dummy-a'));
+      await controller.press(pointer);
+      void controller.apply(settings('dummy-a'));
+      await controller.release(); // sent when the key listeners stop
+      expect([...page]).toEqual(['dummy-a']);
+    });
+
+    it('a failed prepare() is only a warning; the next press still tries', async () => {
+      const { page, logger, controller } = setUp({ prepare: () => Promise.reject(new Error('no network')) });
+      await controller.apply(held('dummy-a'));
+      await sleep(1);
+      expect(logger.warn).toHaveBeenCalledOnce();
+      await controller.press(pointer);
+      expect(page.size).toBe(1);
+    });
+  });
 });

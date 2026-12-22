@@ -24,6 +24,9 @@ toggles: it always shows zhuyin.
    - Logs one line `[phien-am] font: N chunk(s) needed; X by url, Y by bytes`.
 3. **`disable()`** removes the `<style>`, the `data-phien-am` attributes it set and every `FontFace` it added.
 
+In ["hold Alt" mode](hold-alt.md) only the elements with text in scope are forced (`data-phien-am="font-text"`), and the chunks are
+loaded ahead but registered on the page only while Alt is held.
+
 ## Known limits (expected, not bugs)
 
 - A polyphonic character shows only the font's default reading.

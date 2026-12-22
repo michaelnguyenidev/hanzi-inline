@@ -64,6 +64,6 @@ and the page works again.
 ## Known limits
 
 - `ruby` makes lines taller and can overlap on a page with a fixed `line-height` (a grading matter, not a bug).
-- Shadow DOM and iframes are not touched; only text in the page is processed (not only what is on screen).
+- Shadow DOM and iframes are not touched; the whole page is processed, not only what is on screen (except in ["hold Alt" mode](hold-alt.md)).
 - A framework that removes or moves a held `Text` by reference throws while B1 is on (above).
 - A copied `<ruby>` marker node (the page called `cloneNode` on one) is replaced by its plain text on `disable()`.

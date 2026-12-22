@@ -14,11 +14,22 @@ export const METHOD_OPTIONS = [
 
 export type MethodId = (typeof METHOD_OPTIONS)[number]['id'];
 
+// "Hold Alt" mode: how much of the page shows readings while Alt is held (method D ignores it).
+export const HOLD_SCOPE_OPTIONS = [
+  { id: 'viewport', label: 'Cả phần đang thấy trên màn hình' },
+  { id: 'paragraph', label: 'Chỉ đoạn văn dưới con trỏ chuột' },
+] as const;
+
+export type HoldScope = (typeof HOLD_SCOPE_OPTIONS)[number]['id'];
+
 export interface Settings {
   method: MethodId;
   showPinyin: boolean;
   showZhuyin: boolean;
   showHanViet: boolean;
+  /** The method shows only while Alt is held. */
+  holdAlt: boolean;
+  holdScope: HoldScope;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,16 +37,20 @@ export const DEFAULT_SETTINGS: Settings = {
   showPinyin: true,
   showZhuyin: false,
   showHanViet: false,
+  holdAlt: false,
+  holdScope: 'viewport',
 };
 
 export const STORAGE_KEY = 'settings';
 
-// Merge stored data with the defaults and drop method ids that no longer exist.
+// Merge stored data with the defaults; drop method ids that no longer exist and unknown hold values.
 export function normalize(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Partial<Settings>) : {};
   const merged: Settings = { ...DEFAULT_SETTINGS, ...stored };
-  const known = METHOD_OPTIONS.some((m) => m.id === merged.method);
-  return known ? merged : { ...merged, method: 'off' };
+  if (!METHOD_OPTIONS.some((m) => m.id === merged.method)) merged.method = 'off';
+  if (!HOLD_SCOPE_OPTIONS.some((s) => s.id === merged.holdScope)) merged.holdScope = DEFAULT_SETTINGS.holdScope;
+  merged.holdAlt = merged.holdAlt === true;
+  return merged;
 }
 
 export async function loadSettings(): Promise<Settings> {

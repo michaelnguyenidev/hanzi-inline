@@ -16,6 +16,11 @@ export interface ReadingApi {
 export const READING_FILE = '/reading.js';
 export const READING_GLOBAL = '__phienAmReading';
 
+/** Load the core and run it once, so the first real lookup does not pay for its one-time setup. */
+export async function warmReading(load: () => Promise<ReadingApi> = loadReading): Promise<void> {
+  (await load()).lookup('銀行的行長說：「我們得好好想想。」'); // a real sentence, so the word and polyphone tables are read too
+}
+
 let loading: Promise<ReadingApi> | null = null;
 
 /** Load the reading core once per page; later calls get the same promise. A failed load is retried next time. */

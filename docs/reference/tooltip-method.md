@@ -20,6 +20,9 @@ The page's text is never changed. The method always shows all three readings and
 6. Hidden by: pointer leaving the character or the window, any scroll, Esc (stays hidden until the pointer leaves that character).
 7. `disable()` removes the four listeners, cancels the timers and removes the host: `countLeftovers() === 0`.
 
+In ["hold Alt" mode](hold-alt.md) all of this exists only while Alt is held, and `enable()` shows the box at once for the word
+already under the pointer.
+
 ## Isolation
 
 - Host: `all: initial !important` plus position, size, z-index and `pointer-events: none`, set through CSSOM (`style.setProperty(..., 'important')`).
@@ -30,7 +33,7 @@ The page's text is never changed. The method always shows all three readings and
 
 ## Limits
 
-- No meaning (CC-CEDICT or Vietnamese) yet; no keyboard or touch trigger; not run together with A or B.
+- No meaning (CC-CEDICT or Vietnamese) yet; no touch trigger; no keyboard trigger other than "hold Alt" mode; not run together with A or B.
 - Text split across several text nodes (inline tags inside a word) is segmented per text node, so a word can be cut at a tag.
 - Text inside shadow roots of the page and inside iframes is not looked at (`caretPositionFromPoint` is called without `shadowRoots`).
 - In headless Chromium, several mouse steps over a form field stall about 3 s, with the extension off too, so the T5 test moves once per field.
