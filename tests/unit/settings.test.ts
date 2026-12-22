@@ -20,6 +20,8 @@ describe('normalize', () => {
       showHanViet: false,
       zhuyinPosition: 'side',
       zhuyinFont: 'page',
+      holdAlt: false,
+      holdScope: 'screen',
     });
   });
 
@@ -30,6 +32,8 @@ describe('normalize', () => {
       showPinyin: true,
       showZhuyin: true,
       showHanViet: false,
+      holdAlt: false,
+      holdScope: 'screen',
     });
   });
 
@@ -45,5 +49,10 @@ describe('normalize', () => {
     const chosen = { ...DEFAULT_SETTINGS, zhuyinPosition: 'top', zhuyinFont: 'lishu' };
     expect(normalize(chosen)).toEqual(chosen);
     expect(normalize({ zhuyinPosition: 'left', zhuyinFont: null })).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('#12 AC1: keeps the stored hold-Alt choice, and reads an unknown value as the default', () => {
+    expect(normalize({ holdAlt: true, holdScope: 'paragraph' })).toEqual({ ...DEFAULT_SETTINGS, holdAlt: true, holdScope: 'paragraph' });
+    expect(normalize({ holdAlt: 'yes', holdScope: 'everything' })).toEqual(DEFAULT_SETTINGS);
   });
 });

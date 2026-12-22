@@ -16,28 +16,31 @@ export function hasHan(text: string): boolean {
   return HAN.test(text);
 }
 
-function skipped(element: Element): boolean {
-  return element.matches(SKIP_SELECTOR) || (element instanceof HTMLElement && element.isContentEditable);
+function skipped(element: Element, skip: string): boolean {
+  return element.matches(skip) || (element instanceof HTMLElement && element.isContentEditable);
 }
 
 /** A text node that is in the page, outside every skipped element, and holds at least one Han character. */
-export function isEligibleText(node: Node): node is Text {
+export function isEligibleText(node: Node, skip = SKIP_SELECTOR): node is Text {
   if (node.nodeType !== Node.TEXT_NODE || !node.isConnected || !hasHan((node as Text).data)) return false;
-  for (let el = node.parentElement; el; el = el.parentElement) if (skipped(el)) return false;
+  for (let el = node.parentElement; el; el = el.parentElement) if (skipped(el, skip)) return false;
   return true;
 }
 
-/** Every eligible text node under `root` (inclusive), in document order. Skipped subtrees are not entered. */
-export function collectTextNodes(root: Node): Text[] {
-  if (root.nodeType === Node.TEXT_NODE) return isEligibleText(root) ? [root as Text] : [];
+/**
+ * Every eligible text node under `root` (inclusive), in document order. Skipped subtrees are not entered.
+ * `skip` replaces SKIP_SELECTOR for a method with other exceptions (A).
+ */
+export function collectTextNodes(root: Node, skip = SKIP_SELECTOR): Text[] {
+  if (root.nodeType === Node.TEXT_NODE) return isEligibleText(root, skip) ? [root as Text] : [];
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return [];
-  if (root instanceof Element && !isEligibleRoot(root)) return [];
+  if (root instanceof Element && !isEligibleRoot(root, skip)) return [];
 
   const out: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        return skipped(node as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+        return skipped(node as Element, skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
       }
       return hasHan((node as Text).data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
     },
@@ -47,7 +50,7 @@ export function collectTextNodes(root: Node): Text[] {
 }
 
 // The root itself and all its ancestors must be outside every skipped element.
-function isEligibleRoot(root: Element): boolean {
-  for (let el: Element | null = root; el; el = el.parentElement) if (skipped(el)) return false;
+function isEligibleRoot(root: Element, skip: string): boolean {
+  for (let el: Element | null = root; el; el = el.parentElement) if (skipped(el, skip)) return false;
   return true;
 }

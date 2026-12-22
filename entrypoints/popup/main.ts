@@ -1,13 +1,15 @@
 import {
+  HOLD_SCOPE_OPTIONS,
   METHOD_OPTIONS,
   ZHUYIN_FONT_OPTIONS,
   ZHUYIN_POSITION_OPTIONS,
   loadSettings,
   saveSettings,
+  type HoldScope,
   type MethodId,
 } from '../../utils/settings';
 
-const TOGGLES = ['showPinyin', 'showZhuyin', 'showHanViet'] as const;
+const TOGGLES = ['showPinyin', 'showZhuyin', 'showHanViet', 'holdAlt'] as const;
 
 // One radio button per option, added to `box`.
 function addRadios<T extends string>(
@@ -52,6 +54,11 @@ async function init() {
     input.checked = settings[key];
     input.addEventListener('change', () => void saveSettings({ [key]: input.checked }));
   }
+
+  const scope = document.querySelector<HTMLSelectElement>('select[name="holdScope"]')!;
+  scope.append(...HOLD_SCOPE_OPTIONS.map((o) => new Option(o.label, o.id)));
+  scope.value = settings.holdScope;
+  scope.addEventListener('change', () => void saveSettings({ holdScope: scope.value as HoldScope }));
 }
 
 void init();

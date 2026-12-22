@@ -259,6 +259,62 @@ test('AC9: when the font URL is refused, the bytes are read in the content scrip
   await expect.poll(() => lishuFaces(page)).toBe(0);
 });
 
+// "Hold Alt" mode (#12) with B2's looks: everything it needs is loaded ahead, and nothing of it is on the page between presses.
+for (const look of ZHUYIN_LOOKS) {
+  test(`hold Alt, zhuyin ${look.position}, ${look.font} font: each press shows it, each release leaves the page as it was`, async ({ openTestPage, openPopup, requests }) => {
+    const page = await openTestPage('/long.html');
+    const popup = await openPopup();
+    const html = await page.evaluate(() => document.body.innerHTML);
+    const ttf = () => requests.filter((url) => url.includes('TW-MOE-Li')).length;
+    await storeZhuyinLook(popup, look);
+    await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
+    await chooseMethod(popup, LABEL);
+    if (look.font === 'lishu') await expect.poll(ttf).toBe(1); // before any press
+    await page.bringToFront();
+    await page.waitForTimeout(600); // the core and the font finish loading
+    expect(await lishuFaces(page)).toBe(0);
+
+    for (let press = 0; press < 2; press++) {
+      await page.keyboard.down('Alt');
+      await expect.poll(() => page.locator(RUBY).count()).toBeGreaterThan(20);
+      expect(await lishuFaces(page)).toBe(look.font === 'lishu' ? 1 : 0);
+      expect(await page.locator(`${RUBY} > rt[data-tone]`).count() > 0).toBe(look.position === 'side');
+      await page.keyboard.up('Alt');
+      await expect.poll(() => page.evaluate(() => document.body.innerHTML)).toBe(html);
+      await expect.poll(() => lishuFaces(page)).toBe(0);
+    }
+    expect(ttf()).toBe(look.font === 'lishu' ? 1 : 0); // the second press did not read the file again
+  });
+}
+
+test('hold Alt: released while the clerical font is still loading, nothing is put on the page', async ({ context, openTestPage, openPopup }) => {
+  let letGo = () => {};
+  const gate = new Promise<void>((resolve) => (letGo = resolve));
+  await context.route(/TW-MOE-Li\.ttf$/, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const page = await openTestPage();
+  const popup = await openPopup();
+  await storeZhuyinLook(popup, LISHU);
+  await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
+  await chooseMethod(popup, LABEL);
+  await page.bringToFront();
+  await page.waitForTimeout(600);
+  await page.keyboard.down('Alt');
+  await page.waitForTimeout(400);
+  await page.keyboard.up('Alt');
+  letGo();
+  await page.waitForTimeout(600);
+  expect(await page.evaluate((marker) => document.querySelectorAll(`[${marker}]`).length, MARKER)).toBe(0);
+  expect(await lishuFaces(page)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { __violations: string[] }).__violations)).toEqual([]);
+
+  await page.keyboard.down('Alt'); // and the next press works
+  await expect.poll(() => page.locator(RUBY).count()).toBeGreaterThan(20);
+  await page.keyboard.up('Alt');
+});
+
 test('evidence: screenshots of the four looks and of the popup', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();

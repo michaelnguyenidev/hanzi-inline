@@ -1,18 +1,22 @@
+import { Anchor } from './anchor';
 import { defaultPause, runInBatches } from './batch';
 import type { ReadingChar } from './reading';
-import { loadReading, type Lookup, type ReadingApi } from './reading-loader';
-import { MARKER_ATTR, type Renderer } from './renderer';
+import { loadReading, warmReading, type Lookup, type ReadingApi } from './reading-loader';
+import { MARKER_ATTR, type Hold, type Renderer } from './renderer';
+import { onScreen, paragraphAt, sameParagraph, watchScope, type Paragraph } from './scope';
 import { collectTextNodes, hasHan, isEligibleText } from './text-nodes';
-import type { MethodId, Settings } from '../utils/settings';
+import type { HoldScope, MethodId, Settings } from '../utils/settings';
 
 // The shared page walker of the ruby methods (B1 pinyin, B2 zhuyin, B3 Han Viet). Every page text node with Han
 // characters is swapped for a marked <span> holding <ruby>字<rt data-rt="zì"></rt></ruby>. The <rt> is empty and the
 // annotation is drawn by CSS from data-rt, so the DOM text (copy, textContent) is exactly the page's own.
 // disable() puts the original Text objects back. A method differs only in its `annotate` function and, for B2, in a `Look`.
+// While Alt is held (`hold`), only the text in scope is swapped, and the line being read is kept in place (core/anchor.ts).
 // enable() first loads the reading core (core/reading-loader.ts); it is not in the content script's bundle.
 
 const RT_ATTR = 'data-rt';
 const BUDGET_MS = 8; // per batch; well under the 50 ms long-task line
+const HOLD_BUDGET_MS = 40; // little text, wanted at once: fewer, longer batches cost fewer layouts
 
 export type Segment = { text: string; annotation: string | null };
 
@@ -27,9 +31,11 @@ export interface Look {
   rtAttributes?: (annotation: string) => Record<string, string>;
   /** Give each wrapper the font-family of the text it replaces, as `--phien-am-font`: CSS cannot say "this font, then the inherited list". */
   pageFont?: boolean;
-  /** Runs before the page is touched; `unload` undoes it, also after a failed `load`. */
+  /** Loads what the look needs without touching the page; also called ahead of time in "hold Alt" mode. */
   load?: () => Promise<void>;
-  unload?: () => void;
+  /** Puts what was loaded on the page; `detach` takes it off, and is called even when `attach` was not. */
+  attach?: () => void;
+  detach?: () => void;
 }
 
 export const PAGE_FONT_VAR = '--phien-am-font';
@@ -70,6 +76,10 @@ export function createRubyRenderer(
   let pending = new Set<Node>();
   let draining = false;
   let pageFonts = new WeakMap<Element, string>(); // font-family by parent element, read anew for each pass (`look.pageFont`)
+  let session = 0; // one per enable(): a batch still paused from the previous one must not go on in the next
+  let held: { hold: Hold; scope: HoldScope; anchor: Anchor } | null = null;
+  let paragraph: Paragraph | null = null; // the one shown, in paragraph scope
+  let lookAgain: (() => void) | null = null; // while held: read the scope again, rate limited
 
   function fill(wrapper: HTMLElement, text: string) {
     const parts = segments(text, annotate, lookup!).map((s) => {
@@ -138,7 +148,28 @@ export function createRubyRenderer(
         r.addedNodes.forEach((n) => !isOurs(n) && pending.add(n));
       }
     }
-    void drain();
+    // A page that changes all the time must not cost a look at the whole scope each time.
+    if (lookAgain) {
+      if (pending.size > 0) lookAgain();
+    } else void drain();
+  }
+
+  function restoreAll() {
+    document.querySelectorAll<HTMLElement>(`span[${MARKER_ATTR}="${ID}"]`).forEach(restore);
+  }
+
+  // While Alt is held: the text to draw now. In paragraph scope, moving to another paragraph clears the last one.
+  function nodesInScope({ hold, scope, anchor }: NonNullable<typeof held>): Text[] {
+    if (scope === 'screen') return onScreen(collectTextNodes(document.body));
+    const next = paragraphAt(hold.pointer());
+    if (!next) return []; // between paragraphs: the last one stays
+    if (!sameParagraph(paragraph, next)) {
+      anchor.take();
+      restoreAll();
+      anchor.keep();
+      paragraph = next;
+    }
+    return onScreen(next.nodes.filter((n) => isEligibleText(n))); // one huge block is still cut to the screen
   }
 
   // Process the queue in batches; only one drain runs at a time, and it picks up what arrives meanwhile.
@@ -149,14 +180,34 @@ export function createRubyRenderer(
       while (running && pending.size > 0) {
         const roots = [...pending];
         pending = new Set();
-        const nodes = roots.flatMap((n) => (n.isConnected && !isOurs(n) ? collectTextNodes(n) : []));
-        const batches = { budgetMs: BUDGET_MS, now: () => performance.now(), pause: defaultPause, cancelled: () => !running };
+        const now = held;
+        const mine = session;
+        const nodes = now
+          ? nodesInScope(now)
+          : roots.flatMap((n) => (n.isConnected && !isOurs(n) ? collectTextNodes(n) : []));
+        const batches = {
+          budgetMs: now ? HOLD_BUDGET_MS : BUDGET_MS,
+          now: () => performance.now(),
+          pause: defaultPause,
+          cancelled: () => !running || session !== mine || now?.hold.signal.aborted === true,
+        };
         if (look.pageFont) {
           // All reads before the first write: a computed style read between two writes makes the browser redo its styles.
           pageFonts = new WeakMap();
-          await runInBatches(nodes, readPageFont, batches);
+          if (now) nodes.forEach(readPageFont); // little text, and no pause between clearing one paragraph and drawing the next
+          else await runInBatches(nodes, readPageFont, batches);
         }
-        const result = await runInBatches(nodes, wrap, batches);
+        if (nodes.length > 0) now?.anchor.take();
+        const result = await runInBatches(nodes, wrap, {
+          ...batches,
+          pause: async () => {
+            now?.anchor.keep();
+            await defaultPause();
+            if (running && session === mine) now?.anchor.take(); // the user may have scrolled meanwhile
+          },
+        });
+        // When this scrolls the page, the scroll event brings the next look at the scope.
+        if (nodes.length > 0 && !result.cancelled) now?.anchor.keep();
         if (nodes.length > 0) {
           console.info(
             `${LOG} ${result.processed} text node(s) in ${Math.round(result.ms)} ms, ` +
@@ -173,21 +224,35 @@ export function createRubyRenderer(
 
   return {
     id: ID,
-    async enable(settings) {
+    prepare: async (settings) => {
+      await Promise.all([warmReading(load), lookFor(settings).load?.()]);
+    },
+    async enable(settings, hold) {
       look = lookFor(settings);
       // Load the core (and what the look needs) before touching the page: a failed load leaves nothing behind.
       lookup = (await load()).lookup;
       await look.load?.();
+      if (hold?.signal.aborted) return; // Alt was released during the load
+      look.attach?.();
+      held = hold ? { hold, scope: settings.holdScope, anchor: new Anchor(settings.holdScope, hold) } : null;
       style = document.createElement('style');
       style.setAttribute(MARKER_ATTR, ID);
       style.textContent = look.css ? `${CSS}\n${look.css}` : CSS;
       document.documentElement.append(style);
 
       running = true;
+      session++;
       observer = new MutationObserver(onMutations);
       const root = document.body ?? document.documentElement;
       observer.observe(root, { childList: true, subtree: true, characterData: true });
       pending.add(root);
+      if (held) {
+        // With `held`, a queued node only means "look at the scope again".
+        lookAgain = watchScope(held.scope, held.hold, () => {
+          pending.add(root);
+          void drain();
+        });
+      }
       // Not awaited: a long page is processed in the background, so a switch is never stuck behind it.
       void drain();
     },
@@ -196,12 +261,17 @@ export function createRubyRenderer(
       observer?.disconnect();
       observer = null;
       pending = new Set();
-      document.querySelectorAll<HTMLElement>(`span[${MARKER_ATTR}="${ID}"]`).forEach(restore);
+      held?.anchor.take();
+      restoreAll();
+      held?.anchor.keep();
+      held = null;
+      lookAgain = null;
+      paragraph = null;
       originals = new WeakMap();
       wrapperOf = new WeakMap();
       style?.remove();
       style = null;
-      look.unload?.();
+      look.detach?.();
       look = {};
     },
   };

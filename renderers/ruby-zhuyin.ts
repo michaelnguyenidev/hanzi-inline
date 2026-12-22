@@ -29,6 +29,19 @@ const LISHU_CSS = `
 ${RUBY} { font-family: "${LISHU.family}", var(${PAGE_FONT_VAR}) !important; }
 ${RUBY} > rt { font-family: var(${PAGE_FONT_VAR}) !important; }`;
 
+// The loaded face is kept, off the page, between uses: in "hold Alt" mode a press must not read 5 MB again.
+let lishuFace: Promise<FontFace> | null = null;
+function loadLishu(): Promise<FontFace> {
+  lishuFace ??= loadFace(LISHU).then(
+    ({ face }) => face,
+    (error: unknown) => {
+      lishuFace = null; // retried next time
+      throw error;
+    },
+  );
+  return lishuFace;
+}
+
 function lookFor({ zhuyinPosition, zhuyinFont }: Settings): Look {
   const side = zhuyinPosition === 'side';
   const lishu = zhuyinFont === 'lishu';
@@ -44,12 +57,13 @@ function lookFor({ zhuyinPosition, zhuyinFont }: Settings): Look {
     pageFont: lishu,
     async load() {
       if (!lishu) return; // 5 MB: never read unless it is the chosen font
-      face = (await loadFace(LISHU)).face;
-      document.fonts.add(face);
+      face = await loadLishu();
     },
-    unload() {
+    attach() {
+      if (face) document.fonts.add(face);
+    },
+    detach() {
       if (face) document.fonts.delete(face);
-      face = null;
     },
   };
 }

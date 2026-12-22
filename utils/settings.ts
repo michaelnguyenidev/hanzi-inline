@@ -28,6 +28,14 @@ export const ZHUYIN_FONT_OPTIONS = [
 export type ZhuyinPosition = (typeof ZHUYIN_POSITION_OPTIONS)[number]['id'];
 export type ZhuyinFont = (typeof ZHUYIN_FONT_OPTIONS)[number]['id'];
 
+// "Hold Alt" mode: how much of the page shows readings while Alt is held (method D ignores it).
+export const HOLD_SCOPE_OPTIONS = [
+  { id: 'screen', label: 'Cả phần đang thấy trên màn hình' },
+  { id: 'paragraph', label: 'Chỉ đoạn văn dưới con trỏ chuột' },
+] as const;
+
+export type HoldScope = (typeof HOLD_SCOPE_OPTIONS)[number]['id'];
+
 export interface Settings {
   method: MethodId;
   showPinyin: boolean;
@@ -35,6 +43,9 @@ export interface Settings {
   showHanViet: boolean;
   zhuyinPosition: ZhuyinPosition;
   zhuyinFont: ZhuyinFont;
+  /** The method shows only while Alt is held. */
+  holdAlt: boolean;
+  holdScope: HoldScope;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -44,17 +55,21 @@ export const DEFAULT_SETTINGS: Settings = {
   showHanViet: false,
   zhuyinPosition: 'side',
   zhuyinFont: 'page',
+  holdAlt: false,
+  holdScope: 'screen',
 };
 
 export const STORAGE_KEY = 'settings';
 
-// Merge stored data with the defaults; drop method ids that no longer exist and unknown B2 options.
+// Merge stored data with the defaults; drop method ids that no longer exist and unknown B2 or hold values.
 export function normalize(raw: unknown): Settings {
   const stored = typeof raw === 'object' && raw !== null ? (raw as Partial<Settings>) : {};
   const merged: Settings = { ...DEFAULT_SETTINGS, ...stored };
   if (!METHOD_OPTIONS.some((m) => m.id === merged.method)) merged.method = 'off';
   if (!ZHUYIN_POSITION_OPTIONS.some((o) => o.id === merged.zhuyinPosition)) merged.zhuyinPosition = DEFAULT_SETTINGS.zhuyinPosition;
   if (!ZHUYIN_FONT_OPTIONS.some((o) => o.id === merged.zhuyinFont)) merged.zhuyinFont = DEFAULT_SETTINGS.zhuyinFont;
+  if (!HOLD_SCOPE_OPTIONS.some((s) => s.id === merged.holdScope)) merged.holdScope = DEFAULT_SETTINGS.holdScope;
+  merged.holdAlt = merged.holdAlt === true;
   return merged;
 }
 

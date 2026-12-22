@@ -52,12 +52,14 @@ and leave the PR open.
   attribute without it.
 - Renderers never read storage or listen for settings; only `Controller` does, and it queues switches. A renderer
   that is slow must still never run two `enable()` at once. Renderers never call each other: shared code goes in `core/`.
+- "Hold Alt" mode (`settings.holdAlt`): `enable(settings, hold)` may change only the text in scope, must check `hold.signal.aborted`
+  after every wait, and keeps the line being read in place with `core/anchor.ts`. Without `hold`, a method works as before. See `docs/reference/hold-mode.md`.
 - Adding a method: an entry in `METHOD_OPTIONS` (`utils/settings.ts`), a file in `renderers/`, an entry in `RENDERERS`
   (`renderers/index.ts`). TypeScript fails the build if the last is forgotten.
 - Permissions stay at `storage` only, and the extension makes no network request (the fonts are read from the package
   itself). The only `web_accessible_resources` are the font chunks, `fonts/tw-moe-li/TW-MOE-Li.ttf` and `reading.js`. CI enforces all of it (`pnpm check:manifest`, e2e).
 - `assets/fonts/tw-moe-li/TW-MOE-Li.ttf` is CC BY-ND: never subset, convert or edit it. See `THIRD_PARTY_NOTICES.md`.
-- The reading core is not in the content script: B1/B2/B3 and D load it in `enable()` through `core/reading-loader.ts`.
+- The reading core is not in the content script: B1/B2/B3 and D load it in `enable()` (or `prepare()`) through `core/reading-loader.ts`.
   Code the content script reaches imports only types from `core/reading`. See `docs/adr/11-lazy-reading-core.md`.
 - CI: `ci.yml` is the handbook gate (typecheck, Vitest, build); `extension-checks.yml` adds the zero-warning build,
   the manifest check and the e2e. Both run on every branch.

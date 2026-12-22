@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử giữ Alt</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 16px serif; }
+      p, #breaks { width: 420px; }
+      #inner { height: 260px; width: 460px; overflow: auto; border: 1px solid #999; }
+    </style>
+  </head>
+  <body>
+    <input id="field" value="輸入框裡的文字" />
+    <textarea id="area">文字區域裡的文字</textarea>
+    <div id="edit" contenteditable="true">可以編輯的文字</div>
+    <input id="check" type="checkbox" />
+    <!-- An article written as bare text: the empty lines are the paragraph borders. -->
+    <div id="breaks">第一段的文字在這裡。<br />第一段的第二行。<br /><br />第二段的<b>文字</b>在這裡。</div>
+    <div id="article"></div>
+    <div id="inner"></div>
+    <div id="after"></div>
+    <script>
+      // Paragraphs of several lines each, on the page and inside a scrolling area.
+      const line = '銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」他為了大家，一直為人民服務。';
+      const fill = (id, count) => {
+        for (let n = 1; n <= count; n++) {
+          const p = document.createElement('p');
+          p.id = `${id}-${n}`;
+          p.textContent = `${n}. ${line.repeat(2 + (n % 2))}`;
+          document.getElementById(id).append(p);
+        }
+      };
+      fill('article', 20);
+      fill('inner', 12);
+      fill('after', 20);
+      // One block far taller than the screen, in many text nodes: single line breaks do not end a paragraph.
+      const huge = document.createElement('div');
+      huge.id = 'huge';
+      for (let n = 1; n <= 200; n++) huge.append(`${n}. ${line}`, document.createElement('br'));
+      document.body.append(huge);
+    </script>
+  </body>
+</html>

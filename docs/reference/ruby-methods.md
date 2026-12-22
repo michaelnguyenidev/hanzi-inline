@@ -46,7 +46,7 @@ Two settings, shown in the popup only while B2 is chosen: `zhuyinPosition` (`sid
   unseen ideograph (`::after`, font size 0, empty alternative text): without it Chromium starts a line with a ： or ； that follows.
 - **Clerical script** (`lishu`, 隸書). The annotated characters use 教育部隸書 (`fonts/tw-moe-li/TW-MOE-Li.ttf`, 5.2 MB, about 4,800
   characters), loaded by `core/extension-font.ts` before the page is touched, and only for this choice. `disable()` removes the
-  `FontFace`. The license (CC BY-ND) allows no change to the file: no subset, no woff2, no zhuyin drawn into it.
+  `FontFace` from the page; the loaded font stays in memory until the page is closed, for the next `enable()`. The license (CC BY-ND) allows no change to the file: no subset, no woff2, no zhuyin drawn into it.
 - **Characters the font lacks** (most simplified ones) use the page's font. CSS cannot append the inherited list to a
   `font-family`, so each wrapper carries the font of the text it replaced as `--phien-am-font`. All of a pass's fonts are read before
   its first write. The zhuyin itself always uses the page's font, and so do Latin text and punctuation.
@@ -99,6 +99,6 @@ and the page works again.
   text is drawn again.
 - B2 at the side is laid out for horizontal text; pages in vertical writing mode are not handled.
 - The shapes of the zhuyin symbols come from the reader's own fonts.
-- Shadow DOM and iframes are not touched; only text in the page is processed (not only what is on screen).
+- Shadow DOM and iframes are not touched; the whole page is processed, not only what is on screen (except in ["hold Alt" mode](hold-mode.md)).
 - A framework that removes or moves a held `Text` by reference throws while B1 is on (above).
 - A copied `<ruby>` marker node (the page called `cloneNode` on one) is replaced by its plain text on `disable()`.
