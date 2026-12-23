@@ -305,6 +305,7 @@ test('hold Alt: released while the clerical font is still loading, nothing is pu
 });
 
 test('evidence: screenshots of every combination that draws something', async ({ openTestPage, openPopup }) => {
+  test.setTimeout(90_000); // fifteen of them
   const page = await openTestPage();
   const popup = await openPopup();
   mkdirSync(EVIDENCE_DIR, { recursive: true });

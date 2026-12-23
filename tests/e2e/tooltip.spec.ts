@@ -103,7 +103,7 @@ test('#15 AC5: the box has a row for each ticked reading only, and follows a cha
     const wanted = Object.entries(ROWS).flatMap(([id, label]) => (rows[id as keyof typeof rows] ? [label] : []));
     await expect.poll(labels).toEqual(wanted);
   }
-  await expect(page.locator(`${BOX} .value`)).toHaveText('ngân hàng');
+  await expect(page.locator(`${BOX} .value`)).toHaveText(/^ngân hàng/); // the row left is the Hán Việt one, with its own text
 
   // Through the popup itself.
   await popup.reload();
