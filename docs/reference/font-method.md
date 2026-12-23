@@ -1,55 +1,77 @@
 # Method Đổi font — change the font (`font`)
 
-Popup label: "Đổi font". It has no options. Code: `renderers/font.ts`.
+Popup label: "Đổi font". Its one option is the font (`settings.fontMethod.family`, "Font" in the popup). Code: `renderers/font.ts`.
 
-The extension loads **Bpmf Huninn** (`@fontsource/bpmf-huninn`, OFL-1.1), a font that has the zhuyin drawn inside each
-Han character, and forces it on the page's text. The page's text is never changed. It always shows
-zhuyin, whatever the options of Ruby and Tooltip are.
+It forces a font that has the reading drawn inside each Han character on the page's text. The page's text is never changed. The
+font decides the reading: zhuyin or pinyin, never Hán Việt. The options of Ruby and Tooltip change nothing here.
+
+| Group | Fonts |
+|---|---|
+| Zhuyin | Bpmf Huninn (the default), Bpmf Iansui, Bpmf Zihi Kai |
+| Pinyin | Taiwan Pinyin Kai, Carter ZHPY Sans, Mengshen Serif, Sans, Handwritten |
+
+## The list of fonts
+
+`fonts/registry.ts` is the one list of the fonts of this method and of [Ruby](ruby-methods.md). The settings, the popup, the build and
+the checks read it.
+
+- **To drop a font**, delete its entry. Settings that name it read as the default. The default of Đổi font is the first `font` entry, so
+  dropping Bpmf Huninn makes the next one the default. Its line in `package.json` and its row in `THIRD_PARTY_NOTICES.md` do no harm if they stay;
+  take them out too. One exception: many e2e tests of Ruby use `lishu` as their example of a font, so they need another one if it goes.
+- **To add a font**, add its entry, its row in the table of `THIRD_PARTY_NOTICES.md` and, for one from npm, its `devDependencies` line. The entry
+  has `drawnAs`, the family name inside the file: `fonts.spec.ts` checks it against what Chromium says it drew with.
+- An entry's source is a Fontsource package on npm, or one font file and its license: from an https address with a SHA-256, or in `assets/fonts/`.
+  Why the downloaded ones are not in git: [ADR 16](../adr/16-font-list-and-files.md).
 
 ## How it works
 
-1. **Build** (`wxt.config.ts`): the package's 104 woff2 chunks (split by `unicode-range`) and its license are copied to
-   `fonts/bpmf-huninn/`. The chunk list (file + range) is read from the package's own `400.css` and passed to the
-   renderer as the build constant `__BPMF_CHUNKS__`. These files, Ruby's clerical-script font and the reading core
-   `reading.js` (neither used by Đổi font) are the only `web_accessible_resources`.
+1. **Build**. `scripts/fetch-fonts.mjs` first puts the fonts that are not on npm in `.cache/fonts/` (about 72 MB, once) and checks their hashes.
+   Then `wxt.config.ts` gives each font a folder `fonts/<id>/` in the package: its files, `LICENSE.txt` and `chunks.json`
+   (`scripts/font-files.ts`). A font from Fontsource is about a hundred woff2 files split by `unicode-range`, or one file; `chunks.json`
+   lists them, with the ranges. The font files, those lists and the reading core `reading.js` are the only `web_accessible_resources`.
 2. **`enable()`**:
+   - Reads the font's `chunks.json`, finds the files that the page's text needs, and waits until they are loaded (`core/font-set.ts`, shared with
+     Ruby). Until then the page is not touched. If the browser cannot load a file by URL, it is read with `fetch` in the content script and made
+     from the bytes (`core/extension-font.ts`). No file of another font is read.
+   - Logs one line `[phien-am] font: <id>, N file(s) needed; X by url, Y by bytes`.
    - Reads the computed font of every `input, textarea, [contenteditable], pre, code` (outermost ones only), then adds one
-     `<style data-phien-am="font">` with `*:not(<those>, [contenteditable] *, pre *, code *) { font-family: "Bpmf Huninn" !important }`
+     `<style data-phien-am="font">` with `*:not(<those>, [contenteditable] *, pre *, code *) { font-family: "Phien Am <id>" !important }`
      and one rule per kept element restoring its own font (they would otherwise inherit the forced font from an ancestor).
      Each kept element gets `data-phien-am="font-keep-<n>"`.
-   - Registers one `FontFace` per chunk on `document.fonts`, by extension URL. The browser fetches a chunk only when text
-     in its range is drawn.
-   - Scans the page's text, finds the chunks it needs, and waits until they are loaded. If the browser cannot load one by
-     URL, it is read with `fetch` in the content script and registered again from the bytes (`core/extension-font.ts`,
-     shared with Ruby).
-   - Logs one line `[phien-am] font: N chunk(s) needed; X by url, Y by bytes`.
-3. **`disable()`** removes the `<style>`, the `data-phien-am` attributes it set and every `FontFace` it added.
+   - Registers one `FontFace` per file on `document.fonts`. Those not loaded yet are registered by extension URL: the browser fetches one when
+     text in its range is drawn.
+3. **`disable()`** removes the `<style>`, the `data-phien-am` attributes it set and every `FontFace` it added. The loaded files stay in memory for
+   the next `enable()`, until another font is used or the page is closed.
 
-In ["hold Alt" mode](hold-mode.md) only the elements with text in scope are forced (`data-phien-am="font-text"`), and the chunks are
+In ["hold Alt" mode](hold-mode.md) only the elements with text in scope are forced (`data-phien-am="font-text"`), and the files are
 loaded ahead but registered on the page only while Alt is held.
 
 ## Known limits (expected, not bugs)
 
-- A polyphonic character shows only the font's default reading.
-- The readings follow the Taiwan standard.
-- Latin text on the page falls back to the browser's default font (the forced family has no Latin glyphs).
+- The readings are inside the font: a wrong one cannot be corrected here. The zhuyin fonts show one default reading per character, in the Taiwan
+  standard. The pinyin fonts differ: some pick a reading by the neighbouring characters, which they lose where an inline tag splits the text.
+- Latin text loses the page's font too. A font in many files draws it if it has Latin glyphs; a font in one file is used from U+2E80 up only
+  (so that a page with no Chinese text never reads its megabytes), and Latin falls back to the browser's default font.
 - Simplified characters may have no zhuyin.
+- A font with no `unicode-range` match or no glyph for a character leaves it to the browser's default font. Fontsource's `unicode-range` can name
+  characters the file does not have, so it says nothing about what a font covers.
 - Elements added later to the page (a new `contenteditable` area) are not in the keep list; their font follows the forced rule.
-- In the bytes fallback, only characters on the page at `enable()` time get their chunk; text added later may stay in the
-  default font. Through the URL path, later text loads its chunk on demand.
+- In the bytes fallback, only characters on the page at `enable()` time get their file; text added later may stay in the
+  default font. Through the URL path, later text loads its file on demand.
 - Shadow DOM and iframes are not touched.
 
 ## Strict CSP: what was measured
 
 `tests/e2e/font.spec.ts` serves the test page with `Content-Security-Policy: font-src 'self'` and with
-`default-src 'self'` (no inline style either). In both, Chromium loads the chunks **by URL**: the font and the injected
+`default-src 'self'` (no inline style either). In both, Chromium loads the files **by URL**: the font and the injected
 `<style>` work, and the bytes fallback is not used (`6 by url, 0 by bytes`). Requests made for an extension's content
-script are not held to the page's `font-src`.
+script are not held to the page's `font-src`. `fonts.spec.ts` checks the strictest one for a font in one file and one in many, for both methods
+(`chunks.json` is read with `fetch`, also not held to the page's policy).
 
 The bytes fallback is kept for a browser or page that does refuse the URL. A test forces that refusal (it aborts the
 browser's font requests) and checks the fallback loads the font and that turning Đổi font off is still clean.
 
 ## Size
 
-The zip is about 6.4 MB: Ruby's clerical-script font is about half of it, the chunks of this method most of the rest. CI prints the figure in the
-"Zip" step.
+With all 25 fonts, the package is about 148 MB and the zip about 120 MB. That is for the trial: the list is to be cut down before the Store. CI prints
+the size of the zip in the "Zip" step. The content script holds the list of fonts but no `chunks.json` (about 85 KB each): it is about 36 KB.

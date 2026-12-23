@@ -5,7 +5,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { RubySettings, SettingsPatch } from '../../utils/settings';
+import { FONTS, type FontEntry } from '../../fonts/registry';
+import type { RubyFont, RubySettings, SettingsPatch } from '../../utils/settings';
 
 export const MARKER = 'data-phien-am';
 export const METHOD_COUNT = 4; // Tắt, Đổi font, Ruby, Tooltip
@@ -172,13 +173,35 @@ export async function storeSettings(popup: Page, patch: SettingsPatch) {
   }, patch);
 }
 
-/** How many clerical-script faces the page has registered. */
-export async function lishuFaces(page: Page): Promise<number> {
-  return page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Phien Am Lishu')).length);
+/** Pick a font for Ruby in the popup. */
+export async function chooseRubyFont(popup: Page, font: RubyFont) {
+  await popup.locator('select[name="rubyFont"]').selectOption(font);
 }
 
-// The fonts Chromium really used to draw the first text node of an element, by family name.
-export async function usedFonts(cdp: CDPSession, selector: string): Promise<string[]> {
+export type Font = FontEntry & { files: number };
+
+/** The fonts of a method (fonts/registry.ts), with the number of files each has in the package. */
+export const fontsOf = (use: FontEntry['use']): Font[] =>
+  FONTS.filter((f) => f.use === use).map((f) => ({
+    ...f,
+    files: (JSON.parse(readFileSync(path.join(EXTENSION_PATH, 'fonts', f.id, 'chunks.json'), 'utf8')) as unknown[]).length,
+  }));
+
+/** The `font-family` the extension gives a font. */
+export const familyOf = (id: string) => `Phien Am ${id}`;
+
+/** The faces of the extension's own fonts that the page has registered, by family. */
+export async function ownFaces(page: Page): Promise<string[]> {
+  return page.evaluate(() => [...document.fonts].map((f) => f.family.replace(/"/g, '')).filter((family) => family.startsWith('Phien Am ')));
+}
+
+/** How many clerical-script faces the page has registered. */
+export const lishuFaces = async (page: Page) => (await ownFaces(page)).filter((family) => family === familyOf('lishu')).length;
+
+/** The fonts Chromium really used to draw the first text node of an element, by family name. */
+export const usedFonts = async (cdp: CDPSession, selector: string) => (await platformFonts(cdp, selector)).map((f) => f.familyName);
+
+export async function platformFonts(cdp: CDPSession, selector: string) {
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
   await cdp.send('DOM.getDocument', { depth: 0 });
@@ -186,5 +209,5 @@ export async function usedFonts(cdp: CDPSession, selector: string): Promise<stri
   const { result } = await cdp.send('Runtime.evaluate', { expression });
   const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId! });
   const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-  return fonts.map((f) => f.familyName);
+  return fonts;
 }

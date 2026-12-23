@@ -1,4 +1,5 @@
 import {
+  FONT_FAMILY_OPTIONS,
   HOLD_SCOPE_OPTIONS,
   METHOD_OPTIONS,
   RUBY_FONT_OPTIONS,
@@ -8,7 +9,7 @@ import {
   mergeSettings,
   rubyShowsSomething,
   saveSettings,
-  type HoldScope,
+  type Choice,
   type SettingsPatch,
 } from '../../utils/settings';
 
@@ -38,6 +39,23 @@ function addRadios<T extends string>(
   }
 }
 
+const GROUP_LABELS = { zhuyin: 'Zhuyin', pinyin: 'Pinyin' };
+
+// The options of a <select>, under a heading for each group. Grouped options come one group after the other in the list.
+function fillSelect<T extends string>(name: string, options: readonly Choice<T>[], current: T, onPick: (id: T) => void) {
+  const select = find<HTMLSelectElement>(`select[name="${name}"]`);
+  for (const { id, label, kind, group } of options) {
+    let box: HTMLElement = select;
+    if (group) {
+      box = select.querySelector<HTMLElement>(`optgroup[label="${GROUP_LABELS[group]}"]`) ?? select.appendChild(document.createElement('optgroup'));
+      (box as HTMLOptGroupElement).label = GROUP_LABELS[group];
+    }
+    box.append(new Option(kind ? `${label} – ${kind}` : label, id));
+  }
+  select.value = current;
+  select.addEventListener('change', () => onPick(select.value as T));
+}
+
 async function init() {
   let settings = await loadSettings();
   const rowInputs = TOOLTIP_ROW_OPTIONS.map(({ id, label }) => {
@@ -51,7 +69,7 @@ async function init() {
   function refresh() {
     const { method, ruby, tooltip, holdAlt } = settings;
     document.querySelectorAll<HTMLElement>('[data-method]').forEach((box) => (box.hidden = box.dataset.method !== method));
-    find('#ruby-status').textContent = rubyShowsSomething(ruby) ? '' : 'Chưa chọn gì để hiện: hãy chọn phiên âm, Hán Việt hoặc font Lệ thư.';
+    find('#ruby-status').textContent = rubyShowsSomething(ruby) ? '' : 'Chưa chọn gì để hiện: hãy chọn phiên âm, Hán Việt hoặc một font.';
     // The last ticked row cannot be unticked: a box with no row would show nothing.
     const ticked = rowInputs.filter(({ id }) => tooltip[id]);
     for (const { id, input } of rowInputs) input.disabled = ticked.length === 1 && tooltip[id];
@@ -66,7 +84,8 @@ async function init() {
 
   addRadios(find('#methods'), 'method', METHOD_OPTIONS, settings.method, (method) => change({ method }));
   addRadios(find('#ruby-reading'), 'rubyReading', RUBY_READING_OPTIONS, settings.ruby.reading, (reading) => change({ ruby: { reading } }));
-  addRadios(find('#ruby-font'), 'rubyFont', RUBY_FONT_OPTIONS, settings.ruby.font, (font) => change({ ruby: { font } }));
+  fillSelect('rubyFont', RUBY_FONT_OPTIONS, settings.ruby.font, (font) => change({ ruby: { font } }));
+  fillSelect('fontFamily', FONT_FAMILY_OPTIONS, settings.fontMethod.family, (family) => change({ fontMethod: { family } }));
 
   const hanViet = find<HTMLInputElement>('input[name="rubyHanViet"]');
   hanViet.checked = settings.ruby.hanViet;
@@ -76,10 +95,7 @@ async function init() {
   holdAlt.checked = settings.holdAlt;
   holdAlt.addEventListener('change', () => change({ holdAlt: holdAlt.checked }));
 
-  const scope = find<HTMLSelectElement>('select[name="holdScope"]');
-  scope.append(...HOLD_SCOPE_OPTIONS.map((o) => new Option(o.label, o.id)));
-  scope.value = settings.holdScope;
-  scope.addEventListener('change', () => change({ holdScope: scope.value as HoldScope }));
+  fillSelect('holdScope', HOLD_SCOPE_OPTIONS, settings.holdScope, (holdScope) => change({ holdScope }));
 
   refresh();
 }

@@ -10,15 +10,17 @@
     <fieldset id="methods">
       <legend>Phương pháp hiển thị</legend>
     </fieldset>
+    <fieldset data-method="font" hidden>
+      <legend>Tùy chọn Đổi font</legend>
+      <label>Font <select name="fontFamily"></select></label>
+    </fieldset>
     <fieldset data-method="ruby" hidden>
       <legend>Tùy chọn Ruby</legend>
       <fieldset id="ruby-reading">
         <legend>Phiên âm</legend>
       </fieldset>
       <label><input type="checkbox" name="rubyHanViet" /> Hán Việt (dưới chữ)</label>
-      <fieldset id="ruby-font">
-        <legend>Font</legend>
-      </fieldset>
+      <label>Font <select name="rubyFont"></select></label>
       <p role="status" id="ruby-status"></p>
     </fieldset>
     <fieldset data-method="tooltip" id="tooltip-rows" hidden>

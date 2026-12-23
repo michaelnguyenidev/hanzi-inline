@@ -1,12 +1,12 @@
-import { loadFace, type FontFile } from '../core/extension-font';
+import { rememberFontSet } from '../core/font-set';
 import { MARKER_ATTR } from '../core/renderer';
 import { createRubyRenderer, PAGE_FONT_VAR, RUBY_ID, type Annotate, type Annotation, type Look } from '../core/ruby-renderer';
 import { zhuyinParts } from '../core/zhuyin-parts';
 import { rubyShowsSomething, type RubyReading, type RubySettings } from '../utils/settings';
 
 // Method Ruby: for each Han character a reading (zhuyin to the right of it as in Taiwan's books, or zhuyin or pinyin above
-// it), its Hán Việt below it, or both; the characters in the page's own font or in the Ministry of Education's clerical
-// script (隸書). The walking of the page is in core/ruby-renderer.ts; this file is what is drawn for a character:
+// it), its Hán Việt below it, or both; the characters in the page's own font or in one of the fonts with `use: 'ruby'` in
+// fonts/registry.ts. The walking of the page is in core/ruby-renderer.ts; this file is what is drawn for a character:
 //   reading or Hán Việt alone     <ruby>字<rt></ruby>
 //   reading above + Hán Việt      <ruby><ruby hv>字<rt hv></ruby><rt></ruby>
 //   zhuyin at the side + Hán Việt <ruby><span box><ruby hv>字<rt hv></ruby></span><rt></ruby>
@@ -52,25 +52,12 @@ ${RUBY} { ruby-position: under; }`;
 const BOX_CSS = `
 ${BOX} { display: inline-block; }`;
 
-// The unmodified file of the Ministry (CC BY-ND: no subset, no woff2). It has about 4,800 characters; the others, and the
-// annotations, use the page's font.
-export const LISHU: FontFile = { family: 'Phien Am Lishu', path: '/fonts/tw-moe-li/TW-MOE-Li.ttf', format: 'truetype' };
-const LISHU_CSS = `
-${RUBY}, ${HV}, ${BOX}, ${FONT} { font-family: "${LISHU.family}", var(${PAGE_FONT_VAR}) !important; }
+// A chosen font draws the Han characters it has; the others, and the annotations, use the page's font.
+const fontCss = (family: string) => `
+${RUBY}, ${HV}, ${BOX}, ${FONT} { font-family: "${family}", var(${PAGE_FONT_VAR}) !important; }
 ${RUBY} rt { font-family: var(${PAGE_FONT_VAR}) !important; }`;
 
-// The loaded face is kept, off the page, between uses: in "hold Alt" mode a press must not read 5 MB again.
-let lishuFace: Promise<FontFace> | null = null;
-function loadLishu(): Promise<FontFace> {
-  lishuFace ??= loadFace(LISHU).then(
-    ({ face }) => face,
-    (error: unknown) => {
-      lishuFace = null; // retried next time
-      throw error;
-    },
-  );
-  return lishuFace;
-}
+const fontSetOf = rememberFontSet();
 
 function element(tag: string, id: string, ...children: (string | Node)[]): HTMLElement {
   const el = document.createElement(tag);
@@ -126,31 +113,24 @@ function lookFor(options: RubySettings): Look | null {
   if (!rubyShowsSomething(options)) return null;
   const { reading, hanViet } = options;
   const side = reading === 'zhuyin-side';
-  const lishu = options.font === 'lishu';
-  let face: FontFace | null = null;
+  const font = options.font === 'page' ? null : fontSetOf(options.font);
   return {
     annotate: reading === 'none' && !hanViet ? null : annotateFor(options),
     draw: drawer(side),
-    drawPlain: lishu ? drawInFont : undefined,
+    drawPlain: font ? drawInFont : undefined,
     css: [
       BASE_CSS,
       side ? SIDE_CSS : '',
       hanViet ? HAN_VIET_CSS : '',
       hanViet && reading === 'none' ? HAN_VIET_ALONE_CSS : '',
       hanViet && side ? BOX_CSS : '',
-      lishu ? LISHU_CSS : '',
+      font ? fontCss(font.family) : '',
     ].join(''),
-    pageFont: lishu,
-    async load() {
-      if (!lishu) return; // 5 MB: never read unless it is the chosen font
-      face = await loadLishu();
-    },
-    attach() {
-      if (face) document.fonts.add(face);
-    },
-    detach() {
-      if (face) document.fonts.delete(face);
-    },
+    pageFont: font !== null,
+    // Up to 7 MB, so nothing is read unless a font is chosen, and then only the files with characters of the page.
+    load: async () => void (await font?.load(document.body?.textContent ?? '')),
+    attach: () => font?.attach({ rest: true }),
+    detach: () => font?.detach(),
   };
 }
 

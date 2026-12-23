@@ -28,8 +28,8 @@ same body HTML. Holding Alt for 150 ms shows the chosen method; releasing Alt ta
 `press()` and `release()` go through the same queue as a settings change, so two `enable()` never overlap. A method gets
 `enable(settings, hold)`; without `hold` it works as it always did. `hold.signal` is aborted at the moment of release,
 outside the queue: a method that is still loading must then stop before it touches the page. When the switch is on,
-choosing a method calls its `prepare()`, which loads what it needs (`reading.js`; the font chunks of the page's text; for
-Ruby in clerical script also its 5.2 MB font, kept in memory between presses and on the page only during one).
+choosing a method calls its `prepare()`, which loads what it needs (`reading.js`; for
+Đổi font, and for Ruby with a chosen font, the font files that the page's text needs, kept in memory between presses and on the page only during one).
 
 ## The scope (`core/scope.ts`)
 
@@ -58,15 +58,21 @@ Headless Chromium, 1280×720, `tests/e2e/hold.spec.ts`; the numbers move with ma
 | The same on a busy development machine | 145–338 ms | 43–176 ms (256 and 299 ms once each) | 194–281 ms | 300 ms |
 | Movement of the line on press and on release | 0.5 px | 0 px | 0.5 px | 5 px |
 
-For Đổi font and clerical script most of the time is one layout of the whole page: registering a `FontFace` makes Chromium lay out all text again. That is
+For Đổi font and for Ruby with a chosen font most of the time is one layout of the whole page: registering a `FontFace` makes Chromium lay out all text again. That is
 why they can go over the bound when the machine is busy, and why the AC10 test of Đổi font has failed there; read the CI run before looking for a bug.
+
+The other fonts were compared once with these (#16), in turns on a machine under heavy load, three runs of three presses each. Every one of them had presses over the 300 ms bound there,
+the fonts measured above too: LXGW WenKai TC, in many files, took 349–752 ms against 393–659 ms for clerical script; Mengshen Sans and Taiwan Pinyin Kai,
+in one file, took 287–704 ms and 242–631 ms against 291–478 ms for Bpmf Huninn.
 
 ## Limits
 
 - Lines wrap differently with readings, so the far end of the kept line can move to the line before or after.
+  Mengshen Sans has narrower punctuation than most page fonts, so a paragraph can have fewer lines while Alt is held.
+  After scrolling with Alt held, the line being read was then 21 px off on release in the test page, one line of it, every time.
 - A page too short to scroll, or a line in a `position: fixed` box that does not scroll, cannot be corrected: it moves.
 - Đổi font marks elements, not text. In paragraph scope, an article written as bare text with `<br><br>` in one block changes
   font as a whole. Text the page adds while Alt is held gets the font at the next scroll or pointer move.
-- With the switch on, `reading.js` is loaded in every open page for Ruby and Tooltip, not only when Alt is pressed. Ruby in clerical
-  script also loads its 5.2 MB font in every open page.
+- With the switch on, `reading.js` is loaded in every open page for Ruby and Tooltip, not only when Alt is pressed. The chosen font of Đổi font or Ruby is
+  loaded ahead in every open page with Chinese text too: up to 21 MB (Mengshen Sans) for a font in one file. A press before that is done shows the font only when it is loaded.
 - Iframes and shadow roots are not touched, and while the focus is in an iframe, the popup or the address bar the page gets no key.

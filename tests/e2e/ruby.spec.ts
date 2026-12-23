@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { lookup } from '../../core/reading';
 import { annotateFor } from '../../renderers/ruby';
 import type { RubySettings } from '../../utils/settings';
-import { chooseMethod, COMBINATIONS, expect, lishuFaces, MARKER, markerIds, nameOf, storeSettings, test, usedFonts } from './fixtures';
+import { chooseMethod, chooseRubyFont, COMBINATIONS, expect, lishuFaces, MARKER, markerIds, nameOf, storeSettings, test, usedFonts } from './fixtures';
 
 // Method Ruby (id `ruby`). Its options make sixteen combinations: four readings, Hán Việt below or not, two fonts (#15 AC2).
 // What a combination draws (R2), copying (R5) and going back to the page as it was (R6) run for all sixteen; the whole
@@ -252,7 +252,7 @@ for (const m of COMBINATIONS.map((ruby) => ({ name: nameOf(ruby), ruby })).filte
     await chooseMethod(popup, 'Ruby');
     await popup.getByRole('radio', { name: label, exact: true }).check();
     await popup.getByRole('checkbox', { name: 'Hán Việt (dưới chữ)' }).setChecked(m.ruby.hanViet);
-    await popup.getByRole('radio', { name: m.ruby.font === 'lishu' ? 'Lệ thư' : 'Font của trang' }).check();
+    await chooseRubyFont(popup, m.ruby.font);
     await expect.poll(() => drawn(page, 'body > p')).toEqual(
       ['我看著他長大，他還是很快樂。', '銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」', '他為了大家，一直為人民服務。'].flatMap((text) => expected(text, m.ruby)),
     );
@@ -301,7 +301,7 @@ for (const m of COMBINATIONS.map((ruby) => ({ name: nameOf(ruby), ruby })).filte
     await expect.poll(() => rubyCount(page)).toBeGreaterThan(40);
     await page.waitForTimeout(500); // let any switch still queued run
     expect((await markerIds(page)).filter((id) => !id.startsWith('ruby'))).toEqual([]);
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('p')!).fontFamily)).not.toContain('Bpmf');
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('p')!).fontFamily)).not.toContain('Phien Am');
 
     await chooseMethod(popup, 'Tắt');
     await expect.poll(() => leftovers(page)).toBe(0);

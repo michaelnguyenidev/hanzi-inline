@@ -1,7 +1,7 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import type { RubySettings } from '../../utils/settings';
-import { chooseMethod, COMBINATIONS, expect, lishuFaces, MARKER, nameOf, storeSettings, test, usedFonts } from './fixtures';
+import { chooseMethod, chooseRubyFont, COMBINATIONS, expect, lishuFaces, MARKER, nameOf, storeSettings, test, usedFonts } from './fixtures';
 
 // How Ruby looks: zhuyin at the side or on top, clerical script (隸書), and where lines break. Test names carry the AC
 // numbers of #13, or of #15 where they say so. What each combination of options draws, and copy and restore, is in ruby.spec.ts.
@@ -185,7 +185,7 @@ test('AC5: going back to the page font removes the clerical face and leaves no t
   await popup.reload(); // the popup reads the stored options when it opens
   await enableRuby(page, popup);
   expect(await lishuFaces(page)).toBe(1);
-  await popup.getByLabel('Font của trang').check();
+  await chooseRubyFont(popup, 'page');
   await expect.poll(() => lishuFaces(page)).toBe(0);
   await expect(page.locator(RUBY).first()).toBeAttached();
   expect(await page.locator(`span[${MARKER}][style]`).count()).toBe(0);
@@ -199,13 +199,14 @@ test('AC6: the font file is read only for clerical script, and only from the pac
   await popup.getByLabel('Zhuyin trên đầu').check();
   await expect.poll(() => page.locator(`${RUBY} > rt[data-tone]`).count()).toBe(0);
   await expect(page.locator(RUBY).first()).toBeAttached();
-  await popup.getByLabel('Pinyin').first().check();
+  const reading = popup.locator('#ruby-reading'); // the names of the fonts have these words too
+  await reading.getByLabel('Pinyin').check();
   await popup.getByLabel('Hán Việt (dưới chữ)').check();
-  await popup.getByLabel('Không').check();
+  await reading.getByLabel('Không').check();
   await expect.poll(() => page.locator(`${RUBY} > rt[data-hv]`).count()).toBeGreaterThan(40);
   expect(ttf()).toEqual([]);
 
-  await popup.getByLabel('Lệ thư').check();
+  await chooseRubyFont(popup, 'lishu');
   await expect.poll(() => lishuFaces(page)).toBe(1);
   expect(ttf().length).toBeGreaterThan(0);
   expect(ttf().every((url) => url.startsWith('chrome-extension://'))).toBe(true);

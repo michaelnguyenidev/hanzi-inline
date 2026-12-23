@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FONTS, type FontEntry, type FontFamilyId } from '../../fonts/registry';
 
 // `wxt/browser` needs a real extension runtime: a store in memory stands in for it.
 const store: Record<string, unknown> = {};
@@ -15,6 +16,11 @@ vi.mock('wxt/browser', () => ({
 
 const { DEFAULT_SETTINGS, loadSettings, normalize, rubyShowsSomething, saveSettings } = await import('../../utils/settings');
 
+// Two fonts of each method, whichever they are now: dropping one from the list must not break a test (#16 AC6).
+const idsFor = (use: FontEntry['use']) => FONTS.filter((f) => f.use === use).map(({ id }) => id);
+const [familyA, familyB] = idsFor('font') as [string, string];
+const [, rubyFont] = idsFor('ruby') as [string, string];
+
 describe('normalize', () => {
   it('returns the defaults for nothing stored', () => {
     expect(normalize(undefined)).toEqual(DEFAULT_SETTINGS);
@@ -25,6 +31,7 @@ describe('normalize', () => {
   it('AC2 + AC5: defaults to off, Ruby with zhuyin at the side, no Hán Việt and the page font, and all three tooltip rows', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       method: 'off',
+      fontMethod: { family: familyA },
       ruby: { reading: 'zhuyin-side', hanViet: false, font: 'page' },
       tooltip: { pinyin: true, zhuyin: true, hanViet: true },
       holdAlt: false,
@@ -35,7 +42,8 @@ describe('normalize', () => {
   it('AC6: gives stored settings back as they are', () => {
     const chosen = {
       method: 'tooltip',
-      ruby: { reading: 'pinyin', hanViet: true, font: 'lishu' },
+      fontMethod: { family: familyB },
+      ruby: { reading: 'pinyin', hanViet: true, font: rubyFont },
       tooltip: { pinyin: false, zhuyin: true, hanViet: false },
       holdAlt: true,
       holdScope: 'paragraph',
@@ -44,7 +52,7 @@ describe('normalize', () => {
   });
 
   it('replaces unknown or missing values with the defaults, one by one', () => {
-    expect(normalize({ method: 'removed-method', ruby: { reading: 'left', hanViet: 'yes', font: null }, tooltip: 3, holdAlt: 'yes', holdScope: 'everything' })).toEqual(DEFAULT_SETTINGS);
+    expect(normalize({ method: 'removed-method', fontMethod: familyB, ruby: { reading: 'left', hanViet: 'yes', font: null }, tooltip: 3, holdAlt: 'yes', holdScope: 'everything' })).toEqual(DEFAULT_SETTINGS);
     expect(normalize({ method: 'ruby', ruby: { hanViet: true } })).toEqual({
       ...DEFAULT_SETTINGS,
       method: 'ruby',
@@ -109,10 +117,12 @@ describe('saveSettings', () => {
     await saveSettings({ method: 'ruby', ruby: { reading: 'pinyin' } });
     await saveSettings({ ruby: { hanViet: true } });
     await saveSettings({ tooltip: { zhuyin: false } });
+    await saveSettings({ fontMethod: { family: familyB as FontFamilyId } });
     await saveSettings({ method: 'tooltip' });
     expect(store.settings).toEqual({
       ...DEFAULT_SETTINGS,
       method: 'tooltip',
+      fontMethod: { family: familyB },
       ruby: { reading: 'pinyin', hanViet: true, font: 'page' },
       tooltip: { pinyin: true, zhuyin: false, hanViet: true },
     });
@@ -131,6 +141,51 @@ describe('saveSettings', () => {
       holdAlt: true,
       holdScope: 'paragraph',
     });
+  });
+});
+
+describe('#16: the fonts', () => {
+  it('settings stored before there was a choice for Đổi font keep the font it had', () => {
+    const stored = { method: 'font', ruby: { reading: 'pinyin', hanViet: true, font: 'lishu' }, tooltip: DEFAULT_SETTINGS.tooltip, holdAlt: true, holdScope: 'paragraph' };
+    expect(normalize(stored)).toEqual({ ...stored, fontMethod: { family: familyA } });
+  });
+
+  it('a font of the other method is not a choice', () => {
+    expect(normalize({ ruby: { font: familyB }, fontMethod: { family: rubyFont } })).toEqual(DEFAULT_SETTINGS);
+  });
+
+  // The settings, read with another list of fonts.
+  async function withFonts(change: (fonts: readonly FontEntry[]) => FontEntry[]) {
+    vi.resetModules();
+    vi.doMock('../../fonts/registry', () => ({ FONTS: change(FONTS) }));
+    try {
+      return await import('../../utils/settings');
+    } finally {
+      vi.doUnmock('../../fonts/registry');
+      vi.resetModules();
+    }
+  }
+
+  it('AC6: dropping an entry from the list is enough: it is no longer offered, and settings that name it read as the default', async () => {
+    const stored = { ...DEFAULT_SETTINGS, method: 'font', ruby: { ...DEFAULT_SETTINGS.ruby, font: rubyFont }, fontMethod: { family: familyB } };
+    expect(normalize(stored)).toEqual(stored);
+    const without = await withFonts((fonts) => fonts.filter(({ id }) => id !== rubyFont && id !== familyB));
+    expect(without.RUBY_FONT_OPTIONS.map(({ id }) => id)).not.toContain(rubyFont);
+    expect(without.FONT_FAMILY_OPTIONS.map(({ id }) => id)).not.toContain(familyB);
+    expect(without.normalize(stored)).toEqual({ ...DEFAULT_SETTINGS, method: 'font' });
+  });
+
+  it('AC6: also for the default of Đổi font, whose place the next one takes, and for clerical script', async () => {
+    const without = await withFonts((fonts) => fonts.filter(({ id }) => id !== familyA && id !== 'lishu'));
+    expect(without.normalize({ ruby: { font: 'lishu' }, fontMethod: { family: familyA } })).toEqual({ ...DEFAULT_SETTINGS, fontMethod: { family: familyB } });
+    expect(without.normalize({ method: 'ruby-zhuyin', zhuyinFont: 'lishu' }).ruby.font).toBe('page');
+  });
+
+  it('AC6: adding an entry is enough to offer it and to store it', async () => {
+    const added: FontEntry = { id: 'new-font', label: 'New', kind: 'mới', use: 'ruby', drawnAs: 'New', source: { npm: 'new-font' } };
+    const more = await withFonts((fonts) => [...fonts, added]);
+    expect(more.RUBY_FONT_OPTIONS.at(-1)).toMatchObject({ id: 'new-font', label: 'New' });
+    expect(more.normalize({ ruby: { font: 'new-font' } }).ruby.font).toBe('new-font');
   });
 });
 

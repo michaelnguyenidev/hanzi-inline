@@ -1,15 +1,15 @@
 # Method Ruby (`ruby`)
 
-One method with three options, stored in `settings.ruby`. Every choice of the three works together (sixteen combinations).
+One method with three options, stored in `settings.ruby`. Every choice of the three works together.
 
 | Option | Popup | Values |
 |---|---|---|
 | `reading` | "Phiên âm" | `zhuyin-side` (right of the character, the default), `zhuyin-top` and `pinyin` (above it), `none` |
 | `hanViet` | "Hán Việt (dưới chữ)" | off (the default) or on: the first Hán Việt reading, always below the character |
-| `font` | "Font" | `page` (the default) or `lishu`, clerical script |
+| `font` | "Font" | `page` (the default), or one of the 17 fonts with `use: 'ruby'` in `fonts/registry.ts` |
 
 With `none`, no Hán Việt and `page` there is nothing to show: the page is not touched at all and the popup says so. With `none`,
-no Hán Việt and `lishu` only the font changes, and the reading core is not loaded.
+no Hán Việt and a chosen font only the font changes, and the reading core is not loaded.
 
 `renderers/ruby.ts` turns the options into a `Look` (what is drawn for a character, and its CSS). `core/ruby-renderer.ts`
 walks the page and knows nothing of the options, with `core/text-nodes.ts` (finding the text nodes) and `core/batch.ts`
@@ -31,7 +31,7 @@ element per annotated character:
   inside carry `ruby-hv` (the inner `<ruby>`), `ruby-box` (the `<span>` around it) and `ruby-font` (below). `disable()` finds the
   wrappers by the exact value.
 - **A character the core has no Hán Việt for** gets only its reading. With no reading either it is not annotated.
-- **Clerical script** is on every Han character of the text: one that is not annotated goes in a `<span data-phien-am="ruby-font">`, so a
+- **A chosen font** is on every Han character of the text: one that is not annotated goes in a `<span data-phien-am="ruby-font">`, so a
   line never mixes two fonts because a reading is missing.
 
 ## How it works
@@ -41,7 +41,7 @@ element per annotated character:
   needed; a failed load leaves the page untouched.
 - **Copy stays clean.** Every `<rt>` is empty; CSS draws the annotation from its attributes (`::before { content: attr(data-rt) }`)
   and sets `user-select: none; pointer-events: none` on it. So `textContent`, `Selection.toString()` and the clipboard
-  give the page's own text, in all sixteen combinations (`ruby.spec.ts`, R5).
+  give the page's own text, in every combination of reading and Hán Việt, with the page font and with a chosen one (`ruby.spec.ts`, R5).
 - **Original nodes come back.** Each wrapper is mapped (weakly) to the page's own `Text` object. `disable()` puts that
   exact object back, so a framework holding a reference to it is not confused, and the body HTML is identical to before.
 - **Never touched:** `script, style, noscript, template, textarea, input, select, option, pre, code, kbd, samp, ruby, rt,
@@ -68,11 +68,14 @@ element per annotated character:
   start a line; `inline-block` on a `<ruby>` breaks its ruby layout.
 - `ruby-zhuyin.spec.ts` (AC9) checks all of this for every combination with an annotation, at 66 widths from 120 to 640 px.
 
-## Clerical script
+## The font
 
-- `lishu` (隸書) is 教育部隸書 (`fonts/tw-moe-li/TW-MOE-Li.ttf`, 5.2 MB, about 4,800
-  characters), loaded by `core/extension-font.ts` before the page is touched, and only for this choice. `disable()` removes the
-  `FontFace` from the page; the loaded font stays in memory until the page is closed, for the next `enable()`. The license (CC BY-ND) allows no change to the file: no subset, no woff2, no zhuyin drawn into it.
+- The list, and how to add or drop a font: [font-method.md](font-method.md#the-list-of-fonts). These fonts have no reading in them; Ruby draws it.
+- `core/font-set.ts` reads the font's `chunks.json` and the files that the page's text needs (one of up to 7 MB, or some of about a hundred small ones)
+  before the page is touched, and only for the chosen font. Text that the page adds later makes the browser read the file it needs. `disable()` removes the `FontFace`
+  objects from the page; the loaded files stay in memory for the next `enable()`, until another font is used or the page is closed.
+- `lishu` is 教育部隸書, clerical script (`fonts/lishu/TW-MOE-Li.ttf`, 5.2 MB, about 4,800 characters). Its license (CC BY-ND) allows no change
+  to the file: no subset, no woff2, no zhuyin drawn into it.
 - **Characters the font lacks** (most simplified ones) use the page's font. CSS cannot append the inherited list to a
   `font-family`, so each wrapper carries the font of the text it replaced as `--phien-am-font`. All of a pass's fonts are read before
   its first write. The annotations always use the page's font, and so do Latin text and punctuation.
@@ -131,7 +134,7 @@ and the page works again.
 - Readings above the character make lines taller and can overlap on a page with a fixed `line-height` (a grading matter, not a bug).
   Zhuyin at the side makes them wider instead, and Hán Việt below makes them taller again. On a page with a small fixed `line-height`,
   annotations above and below can touch the next line.
-- Clerical script: if the page changes its font while Ruby is on, characters the font lacks and the annotations keep the old one until the
+- A chosen font: if the page changes its font while Ruby is on, characters the font lacks and the annotations keep the old one until the
   text is drawn again.
 - Zhuyin at the side is laid out for horizontal text; pages in vertical writing mode are not handled.
 - The shapes of the zhuyin symbols come from the reader's own fonts.

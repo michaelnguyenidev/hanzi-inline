@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import type { RubySettings } from '../../utils/settings';
-import { chooseMethod, expect, MARKER, markerIds, storeSettings, test } from './fixtures';
+import { chooseMethod, expect, familyOf, fontsOf, MARKER, markerIds, storeSettings, test } from './fixtures';
 
 // "Hold Alt" mode (#12). Test names carry the AC numbers of the issue.
 
@@ -24,6 +24,7 @@ const RUBY_METHODS: Method[] = [
   ruby('zhuyin-hanviet', 'zhuyin-side', true), // #15 AC8
 ];
 const FONT: Method = { name: 'font', id: 'font', label: 'Đổi font' };
+const FONT_FAMILY = familyOf(fontsOf('font')[0]!.id); // the default one
 const TOOLTIP: Method = { name: 'tooltip', id: 'tooltip', label: 'Tooltip' };
 const TEXT_METHODS = [FONT, ...RUBY_METHODS]; // the methods that use the scope
 const THRESHOLD = 150;
@@ -213,8 +214,8 @@ for (const m of TEXT_METHODS) {
       expect(shown.off).toBeLessThan(shown.on * 2); // pushed off screen by the taller lines, not the other 1,900
       if (m.id === 'font') {
         const family = (n: number) => page.evaluate((i) => getComputedStyle(document.querySelectorAll('p')[i]!).fontFamily, n);
-        expect(await family(0)).toContain('Bpmf Huninn');
-        expect(await family(1500)).not.toContain('Bpmf Huninn');
+        expect(await family(0)).toContain(FONT_FAMILY);
+        expect(await family(1500)).not.toContain(FONT_FAMILY);
       } else expect(await movedTextNodes(page)).toBeGreaterThan(5);
       if (round === 0) await page.screenshot({ path: `evidence/hold-alt-screen-${m.name}.png`, caret: 'initial' });
 
@@ -477,7 +478,7 @@ for (const m of [...TEXT_METHODS, TOOLTIP]) {
 for (const m of [FONT, PINYIN, TOOLTIP]) {
   test(`[${m.name}] AC9: Alt released while the method is still loading leaves the page untouched`, async ({ context, openTestPage, openPopup }) => {
     let loads = 0;
-    await context.route(m.id === 'font' ? /\.woff2$/ : /\/reading\.js$/, async (route) => {
+    await context.route(m.id === 'font' ? /\.(woff2|ttf)$/ : /\/reading\.js$/, async (route) => {
       loads++;
       await new Promise((resolve) => setTimeout(resolve, 1200));
       await route.continue();

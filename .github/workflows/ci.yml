@@ -115,10 +115,11 @@ jobs:
       # working-directory: .
       install: auto # npm ci / pnpm install --frozen-lockfile, from the lockfile
       # EDIT: the commands. A script package.json does not declare is skipped (`--if-present`).
-      # pnpm project (#2): strict typecheck in quick; Vitest and the build in full. Playwright e2e, the
-      # zero-warning build check and the manifest permission check run in extension-checks.yml (every branch).
+      # pnpm project (#2): strict typecheck in quick; Vitest in full. The build is not here (#16): it needs about 72 MB of
+      # fonts that are not in git, and this call has no place for a step that caches them. extension-checks.yml, which runs
+      # on every branch too, caches them and builds (zero warnings), then runs the manifest check and the Playwright e2e.
       quick: pnpm compile
-      full: pnpm test && pnpm build
+      full: pnpm test
       # EDIT: measured (#572): the slowest Node adopter's build ran p99 37 / max 43 min. Keep this
       # well above YOUR p99 — below it a slow but healthy suite goes red (`gh run view <id>` per job).
       full-timeout-minutes: 60
