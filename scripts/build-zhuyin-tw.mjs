@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Converter } from 'opencc-js/t2cn';
 import { customPinyin, pinyin } from 'pinyin-pro';
-import { MAINLAND_OVERRIDES } from '../core/reading/overrides.ts';
+import { fixHairPinyin, MAINLAND_OVERRIDES } from '../core/reading/overrides.ts';
 import { toSimplified } from '../core/reading/simplify.ts';
 import { pinyinToZhuyin } from '../core/reading/zhuyin.ts';
 import { applyTaiwan, KEEP_CORE, MAX_PHRASE } from '../core/reading/zhuyin-tw-rule.ts';
@@ -37,7 +37,9 @@ const dotFirst = (z) => (z.endsWith('˙') ? `˙${z.slice(0, -1)}` : z);
 
 /** The zhuyin `lookup()` has before the Taiwan layer (core/reading/index.ts). */
 function coreZhuyin(text) {
-  return pinyin(toSimplified(text).join(''), { type: 'all', toneType: 'symbol' }).map((r) => pinyinToZhuyin(r.pinyin));
+  const simplified = toSimplified(text);
+  const py = pinyin(simplified.join(''), { type: 'all', toneType: 'symbol' }).map((r) => r.pinyin);
+  return fixHairPinyin(Array.from(text), simplified, py).map(pinyinToZhuyin);
 }
 
 /** char -> Taiwan readings, in source order */
