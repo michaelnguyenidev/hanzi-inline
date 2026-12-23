@@ -37,6 +37,12 @@ export function toNumberedPinyin(py: string): string {
 }
 
 /**
+ * Tone changes the data does not list: it has 不 as bù only, pinyin-pro answers 不是 `bú` and 好不好 `bu`.
+ * Only the key for Hán Việt changes, never the pinyin shown. 一 needs no entry, the data reads it `*`.
+ */
+const CITATION_KEY: Record<string, Record<string, string>> = { 不: { bu2: 'bu4', bu5: 'bu4' } };
+
+/**
  * Hán Việt readings of one character read as `pinyin` (tone marks). The key is the original
  * character plus its pinyin, so a polyphone picks its own reading (長 zhǎng trưởng, 長 cháng trường).
  * A character the data reads one way whatever the pinyin falls back to that reading.
@@ -45,6 +51,7 @@ export function toNumberedPinyin(py: string): string {
 export function hanVietOf(ch: string, pinyin: string | null): string[] {
   const byPinyin = load().get(ch);
   if (!byPinyin) return [];
-  const exact = pinyin ? byPinyin.get(toNumberedPinyin(pinyin)) : undefined;
+  const key = pinyin ? toNumberedPinyin(pinyin) : undefined;
+  const exact = key ? byPinyin.get(CITATION_KEY[ch]?.[key] ?? key) : undefined;
   return exact ?? byPinyin.get('*') ?? [];
 }
