@@ -42,6 +42,37 @@ describe('hanViet by character and pinyin (H1, H2)', () => {
     expect(hanVietOf('不', 'fǒu')).toEqual([]);
   });
 
+  // [text, pinyin, zhuyin, Hán Việt] of the hair character 髮 / 发 (#18)
+  it.each([
+    ['頭髮', 'fa', 'ㄈㄚˇ', 'phát'], // neutral tone: pinyin and zhuyin as before, only the Hán Việt was missing
+    ['头发', 'fa', '˙ㄈㄚ', 'phát'],
+    ['理髮', 'fà', 'ㄈㄚˇ', 'phát'],
+    ['理发', 'fà', 'ㄈㄚˋ', 'phát'],
+    ['洗髮', 'fà', 'ㄈㄚˇ', 'phát'],
+    ['洗发', 'fà', 'ㄈㄚˋ', 'phát'],
+    ['髮', 'fà', 'ㄈㄚˇ', 'phát'],
+    ['金髮', 'fà', 'ㄈㄚˇ', 'phát'],
+    ['白髮', 'fà', 'ㄈㄚˇ', 'phát'],
+    ['發現', 'fā', 'ㄈㄚ', 'phát'], // 發 is another character
+  ])('hair is read fà: %s (#18)', (text, py, zhuyin, hanViet) => {
+    const fa = lookup(text).find((c) => '髮发發'.includes(c.char))!;
+    expect([fa.pinyin, fa.zhuyin, fa.hanViet]).toEqual([py, zhuyin, [hanViet]]);
+  });
+
+  it.each(['他去理髮。', '我要理发。', '去理发店', '先洗发，再理发', '洗发水', '𠀀理发'])('finds hair inside a sentence: %s (#18)', (text) => {
+    const all = lookup(text).filter((c) => c.char === '发' || c.char === '髮');
+    expect(all.map((c) => c.pinyin)).toEqual(all.map(() => 'fà'));
+  });
+
+  it.each([
+    '管理发展', '整理发现', '处理发票', '代理发行', '清洗发动机', '经理发言', '总经理发表', '道理发人深省', '清理发射场',
+    '合理发展', '请理发言稿', '办理发货', '护理发热病人', '梳洗发呆', '干洗发票', '修理发电机', '心理发育', '管理发',
+    '管理發展', '衣服越洗发白', '牛仔裤洗发旧了', '一洗发黄',
+  ])('keeps fā when 理 or 洗 belongs to another word than 发: %s (#18)', (text) => {
+    const fa = lookup(text).find((c) => c.char === '发' || c.char === '發')!;
+    expect(fa.pinyin).toBe('fā');
+  });
+
   it('is reached through lookup, and the pinyin picks the reading', () => {
     const r = lookup('長大');
     expect(r[0]).toMatchObject({ char: '長', pinyin: 'zhǎng', hanViet: ['trưởng'] });

@@ -16,12 +16,21 @@ So one entry can hold `lā` and `ㄌㄜˋ` (垃): a regional difference, not a m
    words by itself, no segmenter needed. Before the lookup, `index.ts` loads the override layers with `customPinyin`.
 3. **`MAINLAND_OVERRIDES`** in `overrides.ts`: simplified phrase to pinyin, one syllable per character.
    Each row needs a sentence in `tests/fixtures/polyphones.json` that contains it (a unit test checks that).
+   After the lookup, `fixHairPinyin` in the same file turns `fā` into `fà` for hair (#18). It is a rule, not a row, because
+   simplified writes hair 髮 and "send" 發 both as 发, and a row 理发 also took 管理发展 and 清洗发动机:
+   - 髮 as written is always hair;
+   - a written 发 is hair after 理 or 洗 when `Intl.Segmenter` starts a word at 理 or 洗 and puts 发 in that word or alone,
+     except 洗 + 发 before 白 黄 旧 硬 皱 亮 (洗发白, "washed until it fades").
+
+   Not covered, so still `fā` in simplified text: other hair words (染发, 金发, 护发素) and split forms (理个发, 理了发).
+   The boundaries are ICU's, so a rare sentence can still go wrong (按理发工资 reads `fà`).
 4. **`zhuyin.ts`**: pinyin syllable to zhuyin by table. First tone has no mark, neutral tone is `˙` before the syllable.
    This is the Mainland zhuyin; step 6 lays the Taiwan one over it.
 5. **`hanviet.ts`**: `hanViet: string[]` (the default reading first), looked up by the **original character plus its pinyin**,
    so 長 zhǎng is `trưởng` and 長 cháng is `trường`. The pinyin is turned into the data's key first (`zhǎng` to `zhang3`, `lǜ` to `lu:4`,
    neutral tone to `5`). 不 is in the data as `bu4` only, so its changed tones (`bú` in 不是, neutral `bu` in 好不好) are looked up as
-   `bu4`; the pinyin shown stays. A character the data reads one way whatever the pinyin (key `*`) answers for any pinyin. No match: empty list.
+   `bu4`; likewise the neutral `fa` of 頭髮 and 头发 is looked up as `fa4`. The pinyin shown stays. A character the data reads
+   one way whatever the pinyin (key `*`) answers for any pinyin. No match: empty list.
    The data is `hanviet-data.ts`, **generated** by `node scripts/build-hanviet.mjs <hanviet.csv> <source commit sha>` from
    [ph0ngp/hanviet-pinyin-wordlist](https://github.com/ph0ngp/hanviet-pinyin-wordlist) (MIT, notice in `THIRD_PARTY_NOTICES.md`) and committed;
    do not edit it by hand. The source has traditional characters only, so the script adds each simplified form as an alias key
@@ -50,7 +59,7 @@ The data is **generated** by `node scripts/build-zhuyin-tw.mjs <McBopomofo Sourc
 2,434 characters whose Mainland reading Taiwan does not use, 11,891 phrases of the dictionary's 148,399 rows, and 3,199
 simplified-only characters. A phrase is kept when the layer would get it wrong without it, when it lies inside such a phrase, or when
 it is a two-character word that 20 or more kept phrases can cut into (教的 would take 宗教的 apart). The script runs the same rule file as the extension,
-so a change to the rule, to `MAINLAND_OVERRIDES` or to `pinyin-pro` means running it again.
+so a change to the rule, to `MAINLAND_OVERRIDES`, to `fixHairPinyin` or to `pinyin-pro` means running it again.
 
 Measured on 137,168 Han characters of Chinese Wikipedia (Taiwan variant): the layer changes 2,743 of them (2%), and 55 answers differ from the same
 rule run on the whole dictionary. The dictionary belongs to an input method, not to Taiwan's Ministry of Education, so a few of its readings
@@ -77,7 +86,7 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 
 ## Size
 
-The core is not in the content script. It is built as its own file, `reading.js` (1,000,681 bytes, 399,728 with `gzip -9`; before the
+The core is not in the content script. It is built as its own file, `reading.js` (1,001,358 bytes, 399,950 with `gzip -9`; before the
 Taiwan zhuyin data of #14 it was 581,470 and 269,851), and Ruby and Tooltip import it through `core/reading-loader.ts` when they are
 turned on; Tắt, Đổi font, and Ruby with no reading and no Hán Việt never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
 

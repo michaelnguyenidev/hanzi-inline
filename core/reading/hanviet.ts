@@ -37,10 +37,15 @@ export function toNumberedPinyin(py: string): string {
 }
 
 /**
- * Tone changes the data does not list: it has 不 as bù only, pinyin-pro answers 不是 `bú` and 好不好 `bu`.
- * Only the key for Hán Việt changes, never the pinyin shown. 一 needs no entry, the data reads it `*`.
+ * Tone changes the data does not list: it has 不 as bù only, pinyin-pro answers 不是 `bú` and 好不好 `bu`; it has
+ * hair 髮 as fà only, and 頭髮 reads it with the neutral tone. Only the key for Hán Việt changes, never the pinyin
+ * shown. 一 needs no entry, the data reads it `*`.
  */
-const CITATION_KEY: Record<string, Record<string, string>> = { 不: { bu2: 'bu4', bu5: 'bu4' } };
+const CITATION_KEY: Record<string, Record<string, string>> = {
+  不: { bu2: 'bu4', bu5: 'bu4' },
+  髮: { fa5: 'fa4' },
+  发: { fa5: 'fa4' },
+};
 
 /**
  * Hán Việt readings of one character read as `pinyin` (tone marks). The key is the original
