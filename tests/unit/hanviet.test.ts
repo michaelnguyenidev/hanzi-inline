@@ -111,6 +111,23 @@ describe('hanViet by character and pinyin (H1, H2)', () => {
   });
 
   it.each([
+    '收发量', '邮件收发量', '印发量', '核发量', '投发量', '单发量', '递发量', '订单发量', '快递发量', '发带货',
+    '每月收发量很大', '公司订单发量', '开始发带货', '正在发带货视频',
+    '剪发票', '他剪发票', '裁剪发布', '裁剪发布会', '修剪发布', '剪發票', '裁剪發布',
+  ])('keeps fā where 发 sends or issues: %s (#21)', (text) => {
+    const fas = lookup(text).filter((c) => c.char === '发' || c.char === '發');
+    expect(fas.map((c) => [c.pinyin, c.zhuyin, c.hanViet])).toEqual([['fā', 'ㄈㄚ', ['phát']]]);
+  });
+
+  it.each([
+    '发根部', '发根部很油', '发量', '发量很多', '今日发量很多', '掉发量', '剪发', '剪了发', '发带货源', '发带货架',
+    '剪发票根', '剪发布', '一件剪发布',
+  ])('still reads hair as fà next to the words of #21: %s (#21)', (text) => {
+    const fa = lookup(text).find((c) => c.char === '发')!;
+    expect([fa.pinyin, fa.zhuyin, fa.hanViet]).toEqual(['fà', 'ㄈㄚˋ', ['phát']]);
+  });
+
+  it.each([
     '管理发展', '整理发现', '处理发票', '代理发行', '清洗发动机', '经理发言', '总经理发表', '道理发人深省', '清理发射场',
     '合理发展', '请理发言稿', '办理发货', '护理发热病人', '梳洗发呆', '干洗发票', '修理发电机', '心理发育', '管理发',
     '管理發展', '衣服越洗发白', '牛仔裤洗发旧了', '一洗发黄',
