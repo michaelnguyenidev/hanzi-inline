@@ -199,9 +199,10 @@ test('AC6: the font file is read only for clerical script, and only from the pac
   await popup.getByLabel('Zhuyin trên đầu').check();
   await expect.poll(() => page.locator(`${RUBY} > rt[data-tone]`).count()).toBe(0);
   await expect(page.locator(RUBY).first()).toBeAttached();
-  await popup.getByLabel('Pinyin').first().check();
+  const reading = popup.locator('#ruby-reading'); // the names of the fonts have these words too
+  await reading.getByLabel('Pinyin').check();
   await popup.getByLabel('Hán Việt (dưới chữ)').check();
-  await popup.getByLabel('Không').check();
+  await reading.getByLabel('Không').check();
   await expect.poll(() => page.locator(`${RUBY} > rt[data-hv]`).count()).toBeGreaterThan(40);
   expect(ttf()).toEqual([]);
 
