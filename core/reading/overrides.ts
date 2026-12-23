@@ -36,13 +36,20 @@ const TURNS_INTO: ReadonlySet<string> = new Set(['白', '黄', '旧', '硬', '�
  */
 const HAIR_WORDS: readonly string[] = [
   '染发', '金发', '黑发', '秀发', '束发', '植发', '护发', '护发素', '发胶', '喷发胶', '发夹', '发丝',
-  '发质', '发根', '发梢', '发带', '发箍', '发量', '发色', '发饰', '发膜', '发蜡',
+  '发质', '发根', '发根部', '发梢', '发带', '发箍', '发量', '发色', '发饰', '发膜', '发蜡',
 ];
 
 /** Not hair, though the segmenter cuts them so that the hair word looks whole: 拉黑 + 发, 本金 + 发, 发 + 丝巾. */
 const LOOKS_LIKE_HAIR: readonly string[] = [
-  '拉黑发', '本金发', '群发量', '日发量', '首发量', '发丝巾', '发质检', '发质保', '发质押', '发色团', '发色剂',
+  '拉黑发', '本金发', '群发量', '日发量', '首发量', '收发量', '印发量', '核发量', '投发量', '单发量', '递发量',
+  '订单发量', '快递发量', '发带货', '发丝巾', '发质检', '发质保', '发质押', '发色团', '发色剂',
 ];
+
+/**
+ * Cutting, then a word that starts with 发: pinyin-pro reads that 发 fà, as in 剪发. A list, not a rule on 剪: 剪发布 is
+ * also the cape worn for a haircut.
+ */
+const CUT_AND_SEND: readonly string[] = ['剪发票', '裁剪发布', '修剪发布'];
 
 /** The verbs besides 理 that take 发 (hair) as their object. */
 const HAIR_VERBS: ReadonlySet<string> = new Set('洗染剪烫');
@@ -59,19 +66,19 @@ const SENT: ReadonlySet<string> = new Set('给到往货');
 const BARBER: ReadonlySet<string> = new Set('店师厅馆室廊员');
 
 /**
- * 髮 (hair) is fà, and pinyin-pro often answers fā, the reading of 發 (send). Changes `fā` only, so the neutral
- * tone of 頭髮 stays. `MAINLAND_OVERRIDES` rows cannot do this: simplified writes both as 发, and a row 理发
- * would also take 管理发展. So: 髮 as written is hair, and a written 发 is hair in a word of `HAIR_WORDS` or after
- * 理 or a verb of `HAIR_VERBS`, where the word boundaries allow it. `chars` is the text as written, `simplified`
- * and `pinyin` are aligned with it, one entry per code point.
+ * 髮 (hair) is fà, and pinyin-pro often answers fā, the reading of 發 (send). Turns `fā` into `fà` for hair, and `fà`
+ * back into `fā` in a phrase of `CUT_AND_SEND`. The neutral tone of 頭髮 stays. `MAINLAND_OVERRIDES` rows cannot do
+ * the first: simplified writes both as 发, and a row 理发 would also take 管理发展. So: 髮 as written is hair, and a
+ * written 发 is hair in a word of `HAIR_WORDS` or after 理 or a verb of `HAIR_VERBS`, where the word boundaries allow
+ * it. `chars` is the text as written, `simplified` and `pinyin` are aligned with it, one entry per code point.
  */
 export function fixHairPinyin(chars: readonly string[], simplified: readonly string[], pinyin: readonly string[]): string[] {
   let cut: Word[] | undefined; // only if a candidate needs it
   const words = () => (cut ??= wordsByCodePoint(simplified.join('')));
   return pinyin.map((py, i) => {
-    if (py !== 'fā') return py;
-    if (chars[i] === '髮') return 'fà';
-    if (chars[i] !== '发') return py;
+    if (chars[i] === '髮') return py === 'fā' ? 'fà' : py;
+    if (py === 'fà') return cutsThenSends(simplified, i, words) ? 'fā' : py;
+    if (py !== 'fā' || chars[i] !== '发') return py;
     return inHairWord(simplified, i, words) || afterVerb(simplified, i, words) ? 'fà' : py;
   });
 }
@@ -89,9 +96,17 @@ function inHairWord(text: readonly string[], i: number, words: () => Word[]): bo
     if (last.start !== start && last.start + last.length > end) return false;
     return !LOOKS_LIKE_HAIR.some((other) => {
       const from = i - other.indexOf('发');
-      return standsAt(text, other, from) && words()[from]!.start === from;
+      if (!standsAt(text, other, from) || words()[from]!.start !== from) return false;
+      // 发带货 only where 货 ends a word: 发带货源 and 发带货架 are about headbands.
+      const goods = words()[from + 2];
+      return other !== '发带货' || goods!.start + goods!.length === from + 3;
     });
   });
+}
+
+/** Is the 发 at `i` in a phrase of `CUT_AND_SEND`, and the start of its own word (not 剪发|票根)? */
+function cutsThenSends(text: readonly string[], i: number, words: () => Word[]): boolean {
+  return CUT_AND_SEND.some((phrase) => standsAt(text, phrase, i - phrase.indexOf('发')) && words()[i]!.start === i);
 }
 
 /**
