@@ -20,7 +20,8 @@ So one entry can hold `lā` and `ㄌㄜˋ` (垃): a regional difference, not a m
    This is the Mainland zhuyin; step 6 lays the Taiwan one over it.
 5. **`hanviet.ts`**: `hanViet: string[]` (the default reading first), looked up by the **original character plus its pinyin**,
    so 長 zhǎng is `trưởng` and 長 cháng is `trường`. The pinyin is turned into the data's key first (`zhǎng` to `zhang3`, `lǜ` to `lu:4`,
-   neutral tone to `5`). A character the data reads one way whatever the pinyin (key `*`) answers for any pinyin. No match: empty list.
+   neutral tone to `5`). 不 is in the data as `bu4` only, so its changed tones (`bú` in 不是, neutral `bu` in 好不好) are looked up as
+   `bu4`; the pinyin shown stays. A character the data reads one way whatever the pinyin (key `*`) answers for any pinyin. No match: empty list.
    The data is `hanviet-data.ts`, **generated** by `node scripts/build-hanviet.mjs <hanviet.csv> <source commit sha>` from
    [ph0ngp/hanviet-pinyin-wordlist](https://github.com/ph0ngp/hanviet-pinyin-wordlist) (MIT, notice in `THIRD_PARTY_NOTICES.md`) and committed;
    do not edit it by hand. The source has traditional characters only, so the script adds each simplified form as an alias key
@@ -71,7 +72,7 @@ The table above was measured on the first 41 sentences (50 answers). Sentence 42
 The fixture is a floor, not proof of 100% on real pages: the override rows were written to fit it.
 
 Hán Việt: `tests/unit/hanviet.test.ts` checks 26 hand-checked character + pinyin pairs and the share of Han characters in the
-fixture sentences that get a reading, as written and after `toSimplified` (both 100% of 270, the test fails under 95%).
+fixture sentences that get a reading, as written and after `toSimplified` (both 100% of 294, the test fails under 95%).
 Neutral-tone characters are why the pinyin key maps no tone to 5; the spike found them as the only gaps.
 
 ## Size

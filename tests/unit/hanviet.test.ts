@@ -30,6 +30,18 @@ describe('hanViet by character and pinyin (H1, H2)', () => {
     expect(hanVietOf(ch, py)[0]).toBe(hv);
   });
 
+  it.each([
+    ['不是', 'bú', 'ㄅㄨˊ'], ['不要', 'bú', 'ㄅㄨˊ'], ['不對', 'bú', 'ㄅㄨˊ'], ['不会', 'bú', 'ㄅㄨˊ'],
+    ['好不好', 'bu', '˙ㄅㄨ'],
+  ])('不 keeps bất when its tone changes: %s (#17)', (text, py, zhuyin) => {
+    const bu = lookup(text).find((c) => c.char === '不')!;
+    expect([bu.pinyin, bu.zhuyin, bu.hanViet]).toEqual([py, zhuyin, ['bất']]);
+  });
+
+  it('gives 不 no reading for a pinyin that is not a tone change of bù', () => {
+    expect(hanVietOf('不', 'fǒu')).toEqual([]);
+  });
+
   it('is reached through lookup, and the pinyin picks the reading', () => {
     const r = lookup('長大');
     expect(r[0]).toMatchObject({ char: '長', pinyin: 'zhǎng', hanViet: ['trưởng'] });
