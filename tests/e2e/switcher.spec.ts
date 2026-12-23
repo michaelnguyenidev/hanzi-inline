@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { chooseMethod, expect, launch, lishuFaces, markerIds, MARKER, METHOD_COUNT, storeSettings, test } from './fixtures';
+import { chooseMethod, chooseRubyFont, expect, launch, lishuFaces, markerIds, MARKER, METHOD_COUNT, storeSettings, test } from './fixtures';
 
 // The popup, and switching between methods. Test names carry the AC numbers of #15, or of #2 for the switching itself.
 
@@ -16,7 +16,8 @@ const parts = (popup: Page) => ({
   ruby: popup.getByRole('group', { name: 'Tùy chọn Ruby' }),
   reading: popup.getByRole('group', { name: 'Phiên âm' }),
   hanViet: popup.getByRole('checkbox', { name: 'Hán Việt (dưới chữ)' }),
-  font: popup.getByRole('group', { name: 'Font', exact: true }),
+  fontMethod: popup.getByRole('group', { name: 'Tùy chọn Đổi font' }),
+  font: popup.locator('select[name="rubyFont"]'),
   tooltip: popup.getByRole('group', { name: 'Tùy chọn Tooltip' }),
   hold: popup.getByLabel('Chỉ hiện khi giữ Alt'),
   scope: popup.getByLabel('Phạm vi khi giữ Alt'),
@@ -31,14 +32,16 @@ test('#15 AC1: the popup offers Tắt, Đổi font, Ruby and Tooltip, and shows 
   await expect(p.methods.getByRole('radio')).toHaveCount(METHOD_COUNT);
   await expect(p.methods.getByLabel('Tắt')).toBeChecked();
 
-  for (const [label, shown] of [['Ruby', 'ruby'], ['Tooltip', 'tooltip'], ['Đổi font', null], ['Tắt', null], ['Ruby', 'ruby']] as const) {
+  for (const [label, shown] of [['Ruby', 'ruby'], ['Tooltip', 'tooltip'], ['Đổi font', 'font'], ['Tắt', null], ['Ruby', 'ruby']] as const) {
     await chooseMethod(popup, label);
     await expect(p.ruby).toBeVisible({ visible: shown === 'ruby' });
     await expect(p.tooltip).toBeVisible({ visible: shown === 'tooltip' });
+    await expect(p.fontMethod).toBeVisible({ visible: shown === 'font' });
     await popup.screenshot({ path: `evidence/popup-${{ Ruby: 'ruby', Tooltip: 'tooltip', 'Đổi font': 'font', Tắt: 'off' }[label]}.png`, fullPage: true });
     // Nothing of the old popup is left: every control on screen is one of these.
     const names = await popup.locator('input:visible, select:visible').evaluateAll((all) => [...new Set(all.map((el) => (el as HTMLInputElement).name))]);
-    expect(names).toEqual(['method', ...(shown === 'ruby' ? ['rubyReading', 'rubyHanViet', 'rubyFont'] : shown === 'tooltip' ? ['tooltipRow'] : []), 'holdAlt']);
+    const own = { ruby: ['rubyReading', 'rubyHanViet', 'rubyFont'], tooltip: ['tooltipRow'], font: ['fontFamily'] };
+    expect(names).toEqual(['method', ...(shown ? own[shown] : []), 'holdAlt']);
   }
 });
 
@@ -48,15 +51,14 @@ test('#15 AC2 + AC6: Ruby starts with zhuyin at the side, no Hán Việt, the pa
   const p = parts(popup);
   await chooseMethod(popup, 'Ruby');
   await expect(p.reading.locator('label')).toHaveText(['Zhuyin bên phải', 'Zhuyin trên đầu', 'Pinyin', 'Không']);
-  await expect(p.font.locator('label')).toHaveText(['Font của trang', 'Lệ thư']);
   await expect(p.reading.getByLabel('Zhuyin bên phải')).toBeChecked();
   await expect(p.hanViet).not.toBeChecked();
-  await expect(p.font.getByLabel('Font của trang')).toBeChecked();
+  await expect(p.font).toHaveValue('page');
   await rubyOn(page);
 
   await p.reading.getByLabel('Pinyin').check();
   await p.hanViet.check();
-  await p.font.getByLabel('Lệ thư').check();
+  await chooseRubyFont(popup, 'lishu');
   await expect.poll(() => lishuFaces(page)).toBe(1);
   await rubyOn(page);
   expect(await page.locator(`${RUBY} rt[data-tone]`).count()).toBe(0);
@@ -65,7 +67,7 @@ test('#15 AC2 + AC6: Ruby starts with zhuyin at the side, no Hán Việt, the pa
   await expect(p.methods.getByLabel('Ruby')).toBeChecked();
   await expect(p.reading.getByLabel('Pinyin')).toBeChecked();
   await expect(p.hanViet).toBeChecked();
-  await expect(p.font.getByLabel('Lệ thư')).toBeChecked();
+  await expect(p.font).toHaveValue('lishu');
 });
 
 test('#15 AC4: with no reading and no Hán Việt only the font changes; with the page font too, the page is untouched and the popup says so', async ({ openTestPage, openPopup }) => {
@@ -82,11 +84,11 @@ test('#15 AC4: with no reading and no Hán Việt only the font changes; with th
   await expect.poll(() => markerIds(page)).toEqual([]);
   expect(await page.evaluate(() => document.body.innerHTML)).toBe(html);
 
-  await p.font.getByLabel('Lệ thư').check();
+  await chooseRubyFont(popup, 'lishu');
   await expect(p.status).toHaveText('');
   await expect.poll(() => page.locator(`span[${MARKER}="ruby-font"]`).count()).toBeGreaterThan(3);
   expect(await page.locator('body ruby').count()).toBe(0);
-  await p.font.getByLabel('Font của trang').check();
+  await chooseRubyFont(popup, 'page');
   await expect(p.status).toContainText('Chưa chọn gì để hiện');
   await expect.poll(() => page.evaluate(() => document.body.innerHTML)).toBe(html);
 
@@ -132,10 +134,13 @@ test('#15 AC6: the hold-Alt scope shows only while the switch is on and the meth
 test('#15 AC6: each method keeps its own options, and hold Alt with its scope, after the browser is closed and opened again', async ({ baseUrl, extensionId }) => {
   const profile = mkdtempSync(path.join(tmpdir(), 'hanzi-inline-restart-'));
   const popupUrl = `chrome-extension://${extensionId}/popup.html`;
+  // Its inputs are in the page before it has read the settings; a click before that is lost.
+  const ready = (popup: Page) => expect(popup.locator('input[name="method"]')).toHaveCount(METHOD_COUNT);
   try {
     let context = await launch(profile);
     let popup = await context.newPage();
     await popup.goto(popupUrl);
+    await ready(popup);
     let p = parts(popup);
     await p.hold.check();
     await p.scope.selectOption('paragraph');
@@ -153,11 +158,12 @@ test('#15 AC6: each method keeps its own options, and hold Alt with its scope, a
     context = await launch(profile);
     popup = await context.newPage();
     await popup.goto(popupUrl);
+    await ready(popup);
     p = parts(popup);
     await expect(p.methods.getByLabel('Ruby')).toBeChecked();
     await expect(p.reading.getByLabel('Pinyin')).toBeChecked();
     await expect(p.hanViet).toBeChecked();
-    await expect(p.font.getByLabel('Font của trang')).toBeChecked();
+    await expect(p.font).toHaveValue('page');
     await expect(p.hold).toBeChecked();
     await expect(p.scope).toHaveValue('paragraph');
 
@@ -193,12 +199,12 @@ test('#15 AC7: settings stored before the update show in the popup and on the pa
   const p = parts(popup);
   await expect(p.methods.getByLabel('Ruby')).toBeChecked();
   await expect(p.reading.getByLabel('Zhuyin trên đầu')).toBeChecked();
-  await expect(p.font.getByLabel('Lệ thư')).toBeChecked();
+  await expect(p.font).toHaveValue('lishu');
   await p.hanViet.check();
   await expect.poll(() => page.locator(`${RUBY} rt[data-hv]`).count()).toBeGreaterThan(40);
   await popup.reload();
   await expect(p.reading.getByLabel('Zhuyin trên đầu')).toBeChecked();
-  await expect(p.font.getByLabel('Lệ thư')).toBeChecked();
+  await expect(p.font).toHaveValue('lishu');
   await expect(p.hanViet).toBeChecked();
   await p.hold.check();
   await expect(p.scope).toHaveValue('paragraph');

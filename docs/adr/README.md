@@ -6,3 +6,4 @@
 - [12-hold-alt-insert-on-press.md](12-hold-alt-insert-on-press.md) — why "hold Alt" inserts readings on press instead of toggling them with CSS
 - [14-taiwan-zhuyin.md](14-taiwan-zhuyin.md) — why zhuyin follows the Taiwan standard while pinyin stays Mainland, and why it is a layer after the lookup
 - [15-one-ruby-method.md](15-one-ruby-method.md) — why pinyin, zhuyin and Hán Việt are options of one Ruby method, and how old settings are converted
+- [16-font-list-and-files.md](16-font-list-and-files.md) — why one list of fonts feeds everything, why chunk lists are files read on demand, and why some fonts are downloaded by the build

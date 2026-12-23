@@ -1,25 +1,15 @@
 import { Anchor } from '../core/anchor';
-import { loadFace, urlFace, type FontFile, type LoadMode } from '../core/extension-font';
+import { rememberFontSet, type FontSet } from '../core/font-set';
 import { MARKER_ATTR, type Hold, type Renderer } from '../core/renderer';
 import { onScreen, paragraphAt, sameParagraph, watchScope, type Paragraph } from '../core/scope';
 import { collectTextNodes, isEligibleText } from '../core/text-nodes';
-import { buildChunkIndex, chunksForText } from '../core/unicode-range';
 import type { HoldScope } from '../utils/settings';
 
-// Method Đổi font: force the page's text into Bpmf Huninn, a font that draws the zhuyin inside each Han character.
+// Method Đổi font: force the page's text into a font that draws the zhuyin or the pinyin inside each Han character
+// (`settings.fontMethod.family`, one of the fonts with `use: 'font'` in fonts/registry.ts).
 // While Alt is held (`hold`), only the elements holding text in scope are forced, each by a marker attribute.
 // The page's text is never touched; only a <style> and FontFace objects are added (all removed by disable()).
 
-export interface FontChunk {
-  file: string; // woff2 file name under FONT_DIR
-  range: string; // CSS unicode-range of the chunk
-}
-
-// Filled in at build time by wxt.config.ts (see there); empty in unit tests.
-declare const __BPMF_CHUNKS__: readonly FontChunk[];
-
-export const FAMILY = 'Bpmf Huninn';
-const FONT_DIR = 'fonts/bpmf-huninn';
 // Elements (and their descendants) that keep the page's own font.
 const KEEP_ROOTS = 'input, textarea, [contenteditable], pre, code';
 const FORCED = `*:not(${KEEP_ROOTS}, [contenteditable] *, pre *, code *)`;
@@ -27,61 +17,19 @@ const LOG = '[phien-am] font:';
 
 // While Alt is held: an element whose own text is in scope. Its kept descendants get their font back like in enable().
 const TEXT_MARK = 'font-text';
-const HOLD_CSS = `[${MARKER_ATTR}="${TEXT_MARK}"] { font-family: "${FAMILY}" !important; }`;
+const holdCss = (family: string) => `[${MARKER_ATTR}="${TEXT_MARK}"] { font-family: "${family}" !important; }`;
 const HOLD_SKIP = `script, style, noscript, template, title, ${KEEP_ROOTS}`;
 
-export function createFont(chunks: readonly FontChunk[]): Renderer {
-  const index = buildChunkIndex(chunks.map((c) => c.range));
+const pageText = () => document.body?.textContent ?? '';
+
+function createFont(): Renderer {
+  const fontSetOf = rememberFontSet();
+  let fontSet: FontSet | null = null; // the one in use, between enable() and disable()
   let style: HTMLStyleElement | null = null;
   let kept: Element[] = [];
-  let faces: (FontFace | null)[] = []; // one slot per chunk; replaced when a chunk is loaded from bytes
   let held: { hold: Hold; scope: HoldScope; anchor: Anchor } | null = null;
   let paragraph: Paragraph | null = null; // the one shown, in paragraph scope
   let marked: Element[] = []; // elements carrying TEXT_MARK
-  // Loaded faces kept between presses of Alt, not registered on the page while Alt is up.
-  const ready = new Map<number, Promise<FontFace>>();
-  const fileOf = (c: FontChunk): FontFile => ({
-    family: FAMILY,
-    path: `/${FONT_DIR}/${c.file}`,
-    format: 'woff2',
-    descriptors: { unicodeRange: c.range, display: 'swap' },
-  });
-
-  function addFace(slot: number, face: FontFace) {
-    document.fonts.add(face);
-    faces[slot] = face;
-  }
-
-  // By URL, else from the bytes (core/extension-font.ts); the bytes come as a new face, which takes the slot.
-  async function loadChunk(slot: number): Promise<LoadMode> {
-    const registered = faces[slot]!;
-    const { face, mode } = await loadFace(fileOf(chunks[slot]!), registered);
-    if (face !== registered) {
-      document.fonts.delete(registered);
-      addFace(slot, face);
-    }
-    return mode;
-  }
-
-  async function loadNeeded(): Promise<void> {
-    const needed = chunksForText(document.body?.textContent ?? '', index);
-    const modes = await Promise.all([...needed].map((slot) => loadChunk(slot)));
-    const count = (m: LoadMode) => modes.filter((x) => x === m).length;
-    console.info(`${LOG} ${modes.length} chunk(s) needed; ${count('url')} by url, ${count('buffer')} by bytes`);
-  }
-
-  // The same two ways of loading, for a face that is not on the page yet. A failed load is retried next time.
-  function readyFace(slot: number): Promise<FontFace> {
-    let face = ready.get(slot);
-    if (!face) {
-      face = loadFace(fileOf(chunks[slot]!)).then((loaded) => loaded.face);
-      face.catch(() => ready.delete(slot));
-      ready.set(slot, face);
-    }
-    return face;
-  }
-
-  const readyFaces = (text: string) => Promise.all([...chunksForText(text, index)].map(async (slot) => ({ slot, face: await readyFace(slot) })));
 
   function keepFont(el: Element, family: string) {
     if (/[{}<>\\]/.test(family)) return;
@@ -95,7 +43,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
     for (const el of [...marked, ...kept]) el.removeAttribute(MARKER_ATTR);
     marked = [];
     kept = [];
-    if (style) style.textContent = HOLD_CSS;
+    if (style) style.textContent = holdCss(fontSet!.family);
   }
 
   // One look at the scope while Alt is held: force the font on the text that is in scope and not yet forced.
@@ -108,7 +56,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
       ? onScreen(next.nodes.filter((n) => isEligibleText(n, HOLD_SKIP)))
       : onScreen(collectTextNodes(document.body, HOLD_SKIP));
     // Load first, change the page after: the font appears once, with its real size.
-    const loaded = await readyFaces(nodes.map((n) => n.data).join(''));
+    await fontSet!.load(nodes.map((n) => n.data).join(''));
     if (held !== now || now.hold.signal.aborted) return;
     if (next && !sameParagraph(paragraphAt(now.hold.pointer()), next)) return; // the pointer moved on; that look has its own call
 
@@ -117,11 +65,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
       unmark();
       paragraph = next;
     }
-    for (const { slot, face } of loaded) {
-      if (faces[slot]) continue;
-      document.fonts.add(face);
-      faces[slot] = face;
-    }
+    fontSet!.attach({ rest: false });
     const targets = new Set(nodes.map((n) => n.parentElement!).filter((el) => !el.hasAttribute(MARKER_ATTR)));
     const keep = [...targets]
       .flatMap((el) => [...el.querySelectorAll(KEEP_ROOTS)])
@@ -139,23 +83,28 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
 
   return {
     id: 'font',
-    // The chunks of the whole page, so that scrolling with Alt held shows the font at once too.
-    async prepare() {
-      await readyFaces(document.body?.textContent ?? '');
+    // What the whole page needs, so that scrolling with Alt held shows the font at once too.
+    async prepare(settings) {
+      await fontSetOf(settings.fontMethod.family).load(pageText());
     },
     async enable(settings, hold) {
+      const chosen = (fontSet = fontSetOf(settings.fontMethod.family));
       if (hold) {
         held = { hold, scope: settings.holdScope, anchor: new Anchor(settings.holdScope, hold) };
         style = document.createElement('style');
         style.setAttribute(MARKER_ATTR, 'font');
         unmark(); // writes the base rules
         document.documentElement.append(style);
-        faces = chunks.map(() => null);
         const look = () => void showScope().catch((error) => console.error(`${LOG} lỗi khi xử lý trang:`, error));
         watchScope(settings.holdScope, hold, look);
         look(); // not awaited: releasing Alt must not wait for a font to load
         return;
       }
+
+      // Load first, change the page after: a font can be one file of many megabytes, and a failed load leaves nothing behind.
+      const modes = await chosen.load(pageText());
+      const count = (mode: string) => modes.filter((m) => m === mode).length;
+      console.info(`${LOG} ${chosen.id}, ${modes.length} file(s) needed; ${count('url')} by url, ${count('buffer')} by bytes`);
 
       // Read the original fonts of the keep-roots BEFORE the forced rule exists: a contenteditable area
       // would otherwise inherit the forced font from <body>, and a rule on the roots restores it.
@@ -165,7 +114,7 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
       style = document.createElement('style');
       style.setAttribute(MARKER_ATTR, 'font');
       style.textContent =
-        `${FORCED} { font-family: "${FAMILY}" !important; }\n` +
+        `${FORCED} { font-family: "${chosen.family}" !important; }\n` +
         restore
           .filter((r) => !/[{}<>\\]/.test(r.family))
           .map((r) => `[${MARKER_ATTR}="font-keep-${r.i}"] { font-family: ${r.family} !important; }`)
@@ -175,15 +124,11 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
         r.el.setAttribute(MARKER_ATTR, `font-keep-${r.i}`);
         kept.push(r.el);
       }
-
-      faces = chunks.map(() => null);
-      chunks.forEach((c, slot) => addFace(slot, urlFace(fileOf(c))));
-      await loadNeeded();
+      chosen.attach({ rest: true });
     },
     disable() {
       held?.anchor.take();
-      for (const face of faces) if (face) document.fonts.delete(face);
-      faces = [];
+      fontSet?.detach();
       for (const el of kept) el.removeAttribute(MARKER_ATTR);
       kept = [];
       for (const el of marked) el.removeAttribute(MARKER_ATTR);
@@ -193,8 +138,9 @@ export function createFont(chunks: readonly FontChunk[]): Renderer {
       paragraph = null;
       style?.remove();
       style = null;
+      fontSet = null;
     },
   };
 }
 
-export const font = createFont(typeof __BPMF_CHUNKS__ === 'undefined' ? [] : __BPMF_CHUNKS__);
+export const font = createFont();

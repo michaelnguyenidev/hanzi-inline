@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { chooseMethod, expect, markerIds, storeSettings, test } from './fixtures';
+import { chooseMethod, expect, familyOf, fontsOf, markerIds, storeSettings, test } from './fixtures';
 
-// Method Đổi font (id `font`, #5): Bpmf Huninn forced on the page's Han text. Test names carry the issue's AC numbers.
+// Method Đổi font (id `font`, #5) with its default font. Test names carry the issue's AC numbers. The other fonts: fonts.spec.ts.
 
 const LABEL = 'Đổi font';
-const FAMILY = 'Bpmf Huninn';
+const DEFAULT = fontsOf('font')[0]!;
+const FAMILY = familyOf(DEFAULT.id);
 const SAMPLES = ['h1', 'h2', 'p', 'input', 'textarea', '[contenteditable]', 'pre', 'code', '#dynamic'];
 const EVIDENCE_DIR = 'evidence';
 
@@ -39,7 +40,7 @@ test('AC1: the popup offers Đổi font, with value font', async ({ openPopup })
   await expect(popup.getByRole('radio', { name: LABEL })).toHaveAttribute('value', 'font');
 });
 
-test('AC2: Đổi font draws the page in Bpmf Huninn (evidence screenshot saved)', async ({ openTestPage, openPopup }) => {
+test(`AC2: Đổi font draws the page in ${DEFAULT.label} (evidence screenshot saved)`, async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   expect(await fontFaces(page)).toEqual([]);
@@ -144,7 +145,7 @@ for (const policy of ['font-src', 'default-src']) {
 // The content script's second way in: the page (or its CSP) refuses the font by URL, so the bytes are read
 // in the content script. The test forces the refusal by aborting the browser's own font fetches.
 test('AC7: when the font URL is refused, the bytes are read in the content script and Đổi font still works', async ({ context, openTestPage, openPopup }) => {
-  await context.route(/\/fonts\/bpmf-huninn\/.*\.woff2$/, (route) =>
+  await context.route(new RegExp(`/fonts/${DEFAULT.id}/.*\\.(woff2|ttf)$`), (route) =>
     route.request().resourceType() === 'font' ? route.abort() : route.continue(),
   );
   const page = await openTestPage();
@@ -174,9 +175,9 @@ test('AC8: Đổi font makes no request outside the extension and the page origi
 
   const stray = requests.filter((url) => !url.startsWith(baseUrl) && !url.startsWith('chrome-extension://') && !url.startsWith('data:'));
   expect(stray).toEqual([]);
-  const fontRequests = requests.filter((url) => url.endsWith('.woff2'));
+  const fontRequests = requests.filter((url) => /\.(woff2|ttf)$/.test(url));
   expect(fontRequests.length).toBeGreaterThan(0);
-  expect(fontRequests.every((url) => url.startsWith('chrome-extension://') && url.includes('/fonts/bpmf-huninn/'))).toBe(true);
+  expect(fontRequests.every((url) => url.startsWith('chrome-extension://') && url.includes(`/fonts/${DEFAULT.id}/`))).toBe(true);
   // Only the chunks the page's characters live in are fetched, not the whole 100+ files.
   expect(fontRequests.length).toBeLessThan(20);
 });

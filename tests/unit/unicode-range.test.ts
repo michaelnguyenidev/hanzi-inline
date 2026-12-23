@@ -11,7 +11,7 @@ describe('parseUnicodeRange', () => {
 });
 
 describe('chunk index', () => {
-  const index = buildChunkIndex(['U+4e00-4e01,U+5000', 'U+4e02,U+6000-6002']);
+  const index = buildChunkIndex([{ range: 'U+4e00-4e01,U+5000' }, { range: 'U+4e02,U+6000-6002' }]);
 
   it('finds the chunk that covers a code point, or none', () => {
     expect(index.find(0x4e00)).toBe(0);
@@ -24,5 +24,11 @@ describe('chunk index', () => {
   it('lists the chunks a text needs, ignoring Latin and unknown characters', () => {
     expect([...chunksForText('abc 一 乂 \u{6001}x', index)].sort()).toEqual([0, 1]);
     expect(chunksForText('only latin 123', index).size).toBe(0);
+  });
+
+  it('needs the one file of a font without ranges for any Chinese text, and not for Latin', () => {
+    const whole = buildChunkIndex([{}]);
+    for (const text of ['銀', '，', 'ㄅ', '\u{20BB7}', 'TV 銀行']) expect([...chunksForText(text, whole)], text).toEqual([0]);
+    expect(chunksForText('Tiếng Việt, “Latin” 123', whole).size).toBe(0);
   });
 });

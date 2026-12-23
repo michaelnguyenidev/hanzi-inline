@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { FONTS, type FontEntry, type FontFamilyId, type RubyFontId } from '../fonts/registry';
 
 // Thêm id mới vào đây mỗi khi có phương pháp mới.
 export const METHOD_OPTIONS = [
@@ -18,18 +19,32 @@ export const RUBY_READING_OPTIONS = [
   { id: 'none', label: 'Không' },
 ] as const;
 
-export const RUBY_FONT_OPTIONS = [
-  { id: 'page', label: 'Font của trang' },
-  { id: 'lishu', label: 'Lệ thư' },
-] as const;
+/** An option of a list in the popup. */
+export interface Choice<T extends string> {
+  id: T;
+  label: string;
+  kind?: string; // a few words more
+  group?: FontEntry['group'];
+}
+
+// The fonts of a method, from the one list of them (fonts/registry.ts).
+const fontsFor = <T extends string>(use: FontEntry['use']) => (FONTS as readonly FontEntry[]).filter((f) => f.use === use) as (FontEntry & { id: T })[];
+
+export const RUBY_FONT_OPTIONS: readonly Choice<RubyFont>[] = [{ id: 'page', label: 'Font của trang' }, ...fontsFor<RubyFontId>('ruby')];
+export const FONT_FAMILY_OPTIONS: readonly Choice<FontFamilyId>[] = fontsFor<FontFamilyId>('font');
 
 export type RubyReading = (typeof RUBY_READING_OPTIONS)[number]['id'];
-export type RubyFont = (typeof RUBY_FONT_OPTIONS)[number]['id'];
+export type RubyFont = 'page' | RubyFontId;
 
 export interface RubySettings {
   reading: RubyReading;
   hanViet: boolean;
   font: RubyFont;
+}
+
+// Đổi font: which font, and with it the reading that is drawn (zhuyin or pinyin).
+export interface FontMethodSettings {
+  family: FontFamilyId;
 }
 
 /** False when Ruby has nothing to show: no reading, no Hán Việt, and the page's own font. */
@@ -56,6 +71,7 @@ export type HoldScope = (typeof HOLD_SCOPE_OPTIONS)[number]['id'];
 export interface Settings {
   method: MethodId;
   // Each method keeps its own options while another one is chosen.
+  fontMethod: FontMethodSettings;
   ruby: RubySettings;
   tooltip: TooltipSettings;
   /** The method shows only while Alt is held. */
@@ -65,6 +81,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   method: 'off',
+  fontMethod: { family: FONT_FAMILY_OPTIONS[0]!.id },
   ruby: { reading: 'zhuyin-side', hanViet: false, font: 'page' },
   tooltip: { pinyin: true, zhuyin: true, hanViet: true },
   holdAlt: false,
@@ -102,12 +119,14 @@ function migrate(old: Stored): Stored {
 export function normalize(raw: unknown): Settings {
   const found = asObject(raw);
   const stored = 'ruby' in found ? found : migrate(found);
+  const fontMethod = asObject(stored.fontMethod); // missing before #16: the default is the one font there was
   const ruby = asObject(stored.ruby);
   const rows = asObject(stored.tooltip);
   const tooltip: TooltipSettings = { pinyin: rows.pinyin !== false, zhuyin: rows.zhuyin !== false, hanViet: rows.hanViet !== false };
   const anyRow = TOOLTIP_ROW_OPTIONS.some(({ id }) => tooltip[id]);
   return {
     method: pick(METHOD_OPTIONS, stored.method, DEFAULT_SETTINGS.method),
+    fontMethod: { family: pick(FONT_FAMILY_OPTIONS, fontMethod.family, DEFAULT_SETTINGS.fontMethod.family) },
     ruby: {
       reading: pick(RUBY_READING_OPTIONS, ruby.reading, DEFAULT_SETTINGS.ruby.reading),
       hanViet: ruby.hanViet === true,
@@ -125,10 +144,20 @@ export async function loadSettings(): Promise<Settings> {
 }
 
 /** Some settings to change; inside a method's group, only the options named are changed. */
-export type SettingsPatch = Partial<Omit<Settings, 'ruby' | 'tooltip'>> & { ruby?: Partial<RubySettings>; tooltip?: Partial<TooltipSettings> };
+export type SettingsPatch = Partial<Omit<Settings, 'fontMethod' | 'ruby' | 'tooltip'>> & {
+  fontMethod?: Partial<FontMethodSettings>;
+  ruby?: Partial<RubySettings>;
+  tooltip?: Partial<TooltipSettings>;
+};
 
 export function mergeSettings(current: Settings, patch: SettingsPatch): Settings {
-  return { ...current, ...patch, ruby: { ...current.ruby, ...patch.ruby }, tooltip: { ...current.tooltip, ...patch.tooltip } };
+  return {
+    ...current,
+    ...patch,
+    fontMethod: { ...current.fontMethod, ...patch.fontMethod },
+    ruby: { ...current.ruby, ...patch.ruby },
+    tooltip: { ...current.tooltip, ...patch.tooltip },
+  };
 }
 
 // Known limit: read-then-write, so two writers in the same instant can lose one change.

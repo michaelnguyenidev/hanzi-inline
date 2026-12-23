@@ -1,6 +1,6 @@
-# Extension-specific checks that the handbook's ci.yml gate does not run: the zero-warning build, the
-# manifest permission check (storage only) and the Playwright e2e with the unpacked extension.
-# Runs on every branch, like ci.yml. Typecheck, Vitest and the plain build live in ci.yml.
+# Extension-specific checks that the handbook's ci.yml gate does not run: the build (zero warnings), the
+# manifest and package check, and the Playwright e2e with the unpacked extension.
+# Runs on every branch, like ci.yml. Typecheck and Vitest live in ci.yml.
 name: Extension checks
 
 on:
@@ -28,6 +28,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      # The fonts that are not on npm. scripts/fetch-fonts.mjs, run by the build, checks their hashes, cached or not.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/fonts
+          key: fonts-${{ hashFiles('fonts/registry.ts') }}
+
       - name: Build (zero warnings)
         run: |
           set -o pipefail
@@ -40,11 +46,16 @@ jobs:
       - name: Manifest permissions (AC11)
         run: pnpm check:manifest
 
-      - name: Zip (font license inside, size printed)
+      - name: Zip (font licenses inside, size printed)
         run: |
           pnpm zip
           zip=$(ls .output/*-chrome.zip)
-          unzip -l "$zip" | grep -q 'fonts/bpmf-huninn/LICENSE.txt' || { echo "::error::OFL license missing from the zip"; exit 1; }
+          unzip -Z1 "$zip" > zip.txt
+          node -e "import('./fonts/registry.ts').then(({ FONTS }) => FONTS.forEach(({ id }) => console.log('fonts/' + id + '/LICENSE.txt')))" > licenses.txt
+          test -s licenses.txt
+          while read -r file; do
+            grep -qxF "$file" zip.txt || { echo "::error::$file is missing from the zip"; exit 1; }
+          done < licenses.txt
           echo "zip size: $(du -h "$zip" | cut -f1) ($(stat -c %s "$zip") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install Chromium for e2e
@@ -53,7 +64,7 @@ jobs:
       - name: e2e (Playwright, extension loaded in headless Chromium)
         run: pnpm exec playwright test
 
-      - name: Upload evidence screenshots (font method, strict CSP)
+      - name: Upload evidence screenshots (fonts, methods, popup)
         if: always()
         uses: actions/upload-artifact@v4
         with:
