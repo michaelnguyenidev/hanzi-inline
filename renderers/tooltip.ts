@@ -3,11 +3,12 @@ import { loadReading, warmReading, type Lookup, type ReadingApi } from '../core/
 import { caretAt } from '../core/scope';
 import { throttle } from '../core/throttle';
 import { wordAround } from '../core/word';
+import { DEFAULT_SETTINGS, type TooltipRow, type TooltipSettings } from '../utils/settings';
 
-// Method D: hover a Han character and a small box shows its word with pinyin, zhuyin and Hán Việt.
+// Method Tooltip: hover a Han character and a small box shows its word with pinyin, zhuyin and Hán Việt.
 // The page's text is never touched. The only thing added is ONE host element (marked) whose content lives in a
-// Shadow DOM, so page CSS cannot break the box and the box CSS cannot leak. This method always shows all three
-// readings: it ignores the reading toggles.
+// Shadow DOM, so page CSS cannot break the box and the box CSS cannot leak. The box has a row for each reading chosen in
+// `settings.tooltip`.
 
 const DWELL_MS = 150; // pointer must rest on a character this long before the box appears
 const THROTTLE_MS = 50; // mousemove is looked at most once per this
@@ -25,6 +26,13 @@ const CSS = `
 .label { flex: none; width: 62px; white-space: nowrap; color: #9ca3af; }
 .value { min-width: 0; overflow-wrap: anywhere; }
 `;
+
+// The rows of the box, from top to bottom.
+const ROWS: readonly { id: TooltipRow; label: string }[] = [
+  { id: 'pinyin', label: 'Pinyin' },
+  { id: 'zhuyin', label: 'Zhuyin' },
+  { id: 'hanViet', label: 'Hán Việt' },
+];
 
 interface Target {
   node: Text;
@@ -59,7 +67,7 @@ function targetAt(x: number, y: number): Target | null {
   return null;
 }
 
-function describeWord(target: Target, lookup: Lookup): { word: string; pinyin: string; zhuyin: string; hanViet: string } {
+function describeWord(target: Target, lookup: Lookup): { word: string } & Record<TooltipRow, string> {
   const w = wordAround(target.node.data, target.index);
   const word = w.window.slice(w.start, w.end);
   // Read the whole window, not the word alone, so a polyphone still sees its neighbours.
@@ -89,6 +97,7 @@ function row(label: string, value: string): HTMLElement {
 
 export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Renderer {
   let lookup: Lookup | null = null; // set by enable() once the reading core is loaded
+  let shown: TooltipSettings = DEFAULT_SETTINGS.tooltip; // the rows to show, set by enable()
   let host: HTMLElement | null = null;
   let box: HTMLElement | null = null;
   let removeListeners: (() => void) | null = null;
@@ -111,7 +120,7 @@ export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Re
     const word = document.createElement('div');
     word.className = 'word';
     word.textContent = info.word;
-    content.append(word, row('Pinyin', info.pinyin), row('Zhuyin', info.zhuyin), row('Hán Việt', info.hanViet));
+    content.append(word, ...ROWS.filter(({ id }) => shown[id]).map(({ id, label }) => row(label, info[id])));
     box.replaceChildren(...content.childNodes);
 
     // Measure while shown, then place near the pointer, flipped above it or pulled left when it would leave the viewport.
@@ -151,7 +160,8 @@ export function createTooltip(load: () => Promise<ReadingApi> = loadReading): Re
   return {
     id: 'tooltip',
     prepare: () => warmReading(load),
-    async enable(_settings, hold) {
+    async enable(settings, hold) {
+      shown = settings.tooltip;
       // Load the core before touching the page: a failed load leaves nothing behind.
       lookup = (await load()).lookup;
       if (hold?.signal.aborted) return; // Alt was released during the load

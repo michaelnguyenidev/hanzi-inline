@@ -1,15 +1,27 @@
 import {
   HOLD_SCOPE_OPTIONS,
   METHOD_OPTIONS,
-  ZHUYIN_FONT_OPTIONS,
-  ZHUYIN_POSITION_OPTIONS,
+  RUBY_FONT_OPTIONS,
+  RUBY_READING_OPTIONS,
+  TOOLTIP_ROW_OPTIONS,
   loadSettings,
+  mergeSettings,
+  rubyShowsSomething,
   saveSettings,
   type HoldScope,
-  type MethodId,
+  type SettingsPatch,
 } from '../../utils/settings';
 
-const TOGGLES = ['showPinyin', 'showZhuyin', 'showHanViet', 'holdAlt'] as const;
+const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+
+function addInput(box: HTMLElement, type: 'radio' | 'checkbox', name: string, value: string, text: string): HTMLInputElement {
+  const input = document.createElement('input');
+  Object.assign(input, { type, name, value });
+  const label = document.createElement('label');
+  label.append(input, ` ${text}`);
+  box.append(label);
+  return input;
+}
 
 // One radio button per option, added to `box`.
 function addRadios<T extends string>(
@@ -20,45 +32,56 @@ function addRadios<T extends string>(
   onPick: (id: T) => void,
 ) {
   for (const option of options) {
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = name;
-    input.value = option.id;
+    const input = addInput(box, 'radio', name, option.id, option.label);
     input.checked = current === option.id;
     input.addEventListener('change', () => onPick(option.id));
-
-    const label = document.createElement('label');
-    label.append(input, ` ${option.label}`);
-    box.append(label);
   }
 }
 
 async function init() {
-  const settings = await loadSettings();
-  const box = (id: string) => document.querySelector<HTMLFieldSetElement>(`#${id}`)!;
-  const zhuyinBoxes = [box('zhuyin-position'), box('zhuyin-font')];
-  // The two groups change B2 only, so they show only while B2 is chosen.
-  const showZhuyinBoxes = (method: MethodId) => zhuyinBoxes.forEach((b) => (b.hidden = method !== 'ruby-zhuyin'));
-
-  addRadios(zhuyinBoxes[0]!, 'zhuyinPosition', ZHUYIN_POSITION_OPTIONS, settings.zhuyinPosition, (id) => void saveSettings({ zhuyinPosition: id }));
-  addRadios(zhuyinBoxes[1]!, 'zhuyinFont', ZHUYIN_FONT_OPTIONS, settings.zhuyinFont, (id) => void saveSettings({ zhuyinFont: id }));
-  showZhuyinBoxes(settings.method);
-
-  addRadios(box('methods'), 'method', METHOD_OPTIONS, settings.method, (id) => {
-    showZhuyinBoxes(id);
-    void saveSettings({ method: id });
+  let settings = await loadSettings();
+  const rowInputs = TOOLTIP_ROW_OPTIONS.map(({ id, label }) => {
+    const input = addInput(find('#tooltip-rows'), 'checkbox', 'tooltipRow', id, label);
+    input.checked = settings.tooltip[id];
+    input.addEventListener('change', () => change({ tooltip: { [id]: input.checked } }));
+    return { id, input };
   });
 
-  for (const key of TOGGLES) {
-    const input = document.querySelector<HTMLInputElement>(`input[name="${key}"]`)!;
-    input.checked = settings[key];
-    input.addEventListener('change', () => void saveSettings({ [key]: input.checked }));
+  // What is on the popup besides the inputs themselves: only what fits the chosen method and options.
+  function refresh() {
+    const { method, ruby, tooltip, holdAlt } = settings;
+    document.querySelectorAll<HTMLElement>('[data-method]').forEach((box) => (box.hidden = box.dataset.method !== method));
+    find('#ruby-status').textContent = rubyShowsSomething(ruby) ? '' : 'Chưa chọn gì để hiện: hãy chọn phiên âm, Hán Việt hoặc font Lệ thư.';
+    // The last ticked row cannot be unticked: a box with no row would show nothing.
+    const ticked = rowInputs.filter(({ id }) => tooltip[id]);
+    for (const { id, input } of rowInputs) input.disabled = ticked.length === 1 && tooltip[id];
+    find('#hold-scope').hidden = !holdAlt || method === 'tooltip'; // Tooltip always means the word under the pointer
   }
 
-  const scope = document.querySelector<HTMLSelectElement>('select[name="holdScope"]')!;
+  function change(patch: SettingsPatch) {
+    settings = mergeSettings(settings, patch);
+    refresh();
+    void saveSettings(patch);
+  }
+
+  addRadios(find('#methods'), 'method', METHOD_OPTIONS, settings.method, (method) => change({ method }));
+  addRadios(find('#ruby-reading'), 'rubyReading', RUBY_READING_OPTIONS, settings.ruby.reading, (reading) => change({ ruby: { reading } }));
+  addRadios(find('#ruby-font'), 'rubyFont', RUBY_FONT_OPTIONS, settings.ruby.font, (font) => change({ ruby: { font } }));
+
+  const hanViet = find<HTMLInputElement>('input[name="rubyHanViet"]');
+  hanViet.checked = settings.ruby.hanViet;
+  hanViet.addEventListener('change', () => change({ ruby: { hanViet: hanViet.checked } }));
+
+  const holdAlt = find<HTMLInputElement>('input[name="holdAlt"]');
+  holdAlt.checked = settings.holdAlt;
+  holdAlt.addEventListener('change', () => change({ holdAlt: holdAlt.checked }));
+
+  const scope = find<HTMLSelectElement>('select[name="holdScope"]');
   scope.append(...HOLD_SCOPE_OPTIONS.map((o) => new Option(o.label, o.id)));
   scope.value = settings.holdScope;
-  scope.addEventListener('change', () => void saveSettings({ holdScope: scope.value as HoldScope }));
+  scope.addEventListener('change', () => change({ holdScope: scope.value as HoldScope }));
+
+  refresh();
 }
 
 void init();

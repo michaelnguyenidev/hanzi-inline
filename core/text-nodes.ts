@@ -1,6 +1,6 @@
 import { MARKER_ATTR } from './renderer';
 
-// Finding the page's text nodes that a text-replacing method (B1 and later B2, D) may touch.
+// Finding the page's text nodes that a text-replacing method (Ruby) may touch, and the text Đổi font marks in "hold Alt" mode.
 
 // Elements whose text is never touched, with everything inside them. Form fields and code keep their exact
 // text; ruby/rt are already annotated; svg/math cannot hold HTML ruby.
@@ -29,7 +29,7 @@ export function isEligibleText(node: Node, skip = SKIP_SELECTOR): node is Text {
 
 /**
  * Every eligible text node under `root` (inclusive), in document order. Skipped subtrees are not entered.
- * `skip` replaces SKIP_SELECTOR for a method with other exceptions (A).
+ * `skip` replaces SKIP_SELECTOR for a method with other exceptions (Đổi font).
  */
 export function collectTextNodes(root: Node, skip = SKIP_SELECTOR): Text[] {
   if (root.nodeType === Node.TEXT_NODE) return isEligibleText(root, skip) ? [root as Text] : [];

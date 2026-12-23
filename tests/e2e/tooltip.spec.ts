@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { chooseMethod, expect, markerIds, MARKER, test } from './fixtures';
+import { chooseMethod, expect, markerIds, MARKER, storeSettings, test } from './fixtures';
 
 const BOX = `[${MARKER}="tooltip"] .box`;
 const SHOWN = `${BOX}.on`;
@@ -31,12 +31,12 @@ async function hover(page: Page, selector: string, n: number) {
 const isShown = (page: Page) => page.locator(SHOWN).count().then((c) => c > 0);
 
 async function enableTooltip(popup: Page) {
-  await chooseMethod(popup, 'D — Tooltip khi rê chuột');
+  await chooseMethod(popup, 'Tooltip');
 }
 
-test('T1: the popup offers "D — Tooltip khi rê chuột" with value tooltip', async ({ openPopup }) => {
+test('T1: the popup offers "Tooltip" with value tooltip', async ({ openPopup }) => {
   const popup = await openPopup();
-  await expect(popup.getByLabel('D — Tooltip khi rê chuột')).toHaveAttribute('value', 'tooltip');
+  await expect(popup.getByRole('radio', { name: 'Tooltip' })).toHaveAttribute('value', 'tooltip');
 });
 
 test('T2: hovering 行 in 銀行 shows the word with pinyin, zhuyin and Hán Việt after a short dwell, near the pointer', async ({ openTestPage, openPopup }) => {
@@ -82,6 +82,33 @@ test('T2: the word and its readings follow the pointer, and a polyphone takes it
   await expect(page.locator(`${BOX} .row`).nth(0)).toHaveText(/Pinyin\s*zhǎng dà/);
   // One reading per character; a character with several Hán Việt readings shows them all, joined by "/".
   await expect(page.locator(`${BOX} .row`).nth(2)).toHaveText(/Hán Việt\s*trưởng đại/);
+});
+
+test('#15 AC5: the box has a row for each ticked reading only, and follows a change in the popup', async ({ openTestPage, openPopup }) => {
+  const page = await openTestPage(PAGE);
+  const popup = await openPopup();
+  await enableTooltip(popup);
+  const labels = async () => {
+    await expect.poll(() => markerIds(page)).toEqual(['tooltip']);
+    await page.mouse.move(600, 700);
+    await hover(page, '#bank', 1);
+    await expect(page.locator(SHOWN)).toBeVisible();
+    await expect(page.locator(`${BOX} .word`)).toHaveText('銀行');
+    return page.locator(`${BOX} .label`).allTextContents();
+  };
+  expect(await labels()).toEqual(['Pinyin', 'Zhuyin', 'Hán Việt']);
+  const ROWS = { pinyin: 'Pinyin', zhuyin: 'Zhuyin', hanViet: 'Hán Việt' };
+  for (const rows of [{ pinyin: false, zhuyin: true, hanViet: true }, { pinyin: true, zhuyin: false, hanViet: false }, { pinyin: false, zhuyin: false, hanViet: true }]) {
+    await storeSettings(popup, { tooltip: rows });
+    const wanted = Object.entries(ROWS).flatMap(([id, label]) => (rows[id as keyof typeof rows] ? [label] : []));
+    await expect.poll(labels).toEqual(wanted);
+  }
+  await expect(page.locator(`${BOX} .value`)).toHaveText(/^ngân hàng/); // the row left is the Hán Việt one, with its own text
+
+  // Through the popup itself.
+  await popup.reload();
+  await popup.getByRole('group', { name: 'Tùy chọn Tooltip' }).getByLabel('Zhuyin').check();
+  await expect.poll(labels).toEqual(['Zhuyin', 'Hán Việt']);
 });
 
 test('#14: the box shows Mainland pinyin next to Taiwan zhuyin', async ({ openTestPage, openPopup }) => {
@@ -221,8 +248,8 @@ test('T7: switching or turning off removes the box and every listener', async ({
   const { x, y } = await hover(page, '#bank', 1);
   await expect(page.locator(SHOWN)).toBeVisible();
 
-  await chooseMethod(popup, 'Dummy A');
-  await expect.poll(() => markerIds(page)).toEqual(['dummy-a', 'dummy-a']);
+  await chooseMethod(popup, 'Ruby');
+  await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(0);
   expect(await page.locator(`[${MARKER}="tooltip"]`).count()).toBe(0);
 
   await chooseMethod(popup, 'Tắt');

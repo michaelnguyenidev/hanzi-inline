@@ -1,26 +1,31 @@
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { chooseMethod, expect, MARKER, markerIds, storeZhuyinLook, test } from './fixtures';
+import type { RubySettings } from '../../utils/settings';
+import { chooseMethod, expect, MARKER, markerIds, storeSettings, test } from './fixtures';
 
 // "Hold Alt" mode (#12). Test names carry the AC numbers of the issue.
 
 interface Method {
-  name: string;
-  id: string;
-  label: string;
-  look?: Parameters<typeof storeZhuyinLook>[1];
+  name: string; // also in the names of the screenshots
+  id: 'font' | 'ruby' | 'tooltip';
+  label: 'Đổi font' | 'Ruby' | 'Tooltip';
+  ruby?: RubySettings;
 }
 
+const ruby = (name: string, reading: RubySettings['reading'], hanViet: boolean, font: RubySettings['font'] = 'page'): Method => ({
+  name, id: 'ruby', label: 'Ruby', ruby: { reading, hanViet, font },
+});
+const PINYIN = ruby('pinyin', 'pinyin', false);
 const RUBY_METHODS: Method[] = [
-  { name: 'B1', id: 'ruby-pinyin', label: 'B1 — Ruby pinyin' },
-  { name: 'B2', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin' }, // zhuyin at the side, page font: the defaults
-  { name: 'B2 Lệ thư', id: 'ruby-zhuyin', label: 'B2 — Ruby zhuyin', look: { position: 'side', font: 'lishu' } },
-  { name: 'B3', id: 'ruby-hanviet', label: 'B3 — Ruby Hán Việt' },
+  PINYIN,
+  ruby('zhuyin', 'zhuyin-side', false),
+  ruby('zhuyin-lishu', 'zhuyin-side', false, 'lishu'),
+  ruby('hanviet', 'none', true),
+  ruby('zhuyin-hanviet', 'zhuyin-side', true), // #15 AC8
 ];
-const A: Method = { name: 'A', id: 'font', label: 'A — Đổi font' };
-const D: Method = { name: 'D', id: 'tooltip', label: 'D — Tooltip' };
-const B1 = RUBY_METHODS[0]!;
-const TEXT_METHODS = [A, ...RUBY_METHODS]; // the methods that use the scope
+const FONT: Method = { name: 'font', id: 'font', label: 'Đổi font' };
+const TOOLTIP: Method = { name: 'tooltip', id: 'tooltip', label: 'Tooltip' };
+const TEXT_METHODS = [FONT, ...RUBY_METHODS]; // the methods that use the scope
 const THRESHOLD = 150;
 
 const bodyHtml = (page: Page) => page.evaluate(() => document.body.innerHTML);
@@ -41,9 +46,9 @@ const movedTextNodes = (page: Page) =>
 /** Turns the mode on in the popup, for one method and scope, and waits until the page has what it loads ahead. */
 async function setUp(page: Page, popup: Page, method: Method, scope: 'screen' | 'paragraph' = 'screen') {
   const ready = method.id === 'font' ? null : page.waitForRequest(/\/reading\.js$/);
-  if (method.look) await storeZhuyinLook(popup, method.look);
-  await popup.getByLabel('Phạm vi khi giữ Alt').selectOption(scope);
-  await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
+  if (method.ruby) await storeSettings(popup, { ruby: method.ruby });
+  await popup.getByLabel('Chỉ hiện khi giữ Alt').check(); // the scope shows only now, and not with Tooltip
+  if (method !== TOOLTIP) await popup.getByLabel('Phạm vi khi giữ Alt').selectOption(scope);
   await chooseMethod(popup, method.label);
   await page.bringToFront();
   await ready;
@@ -160,12 +165,13 @@ test('AC1: the popup has the switch (off) and the scope (whole screen); both are
   const hold = popup.getByLabel('Chỉ hiện khi giữ Alt');
   const scope = popup.getByLabel('Phạm vi khi giữ Alt');
   await expect(hold).not.toBeChecked();
+  await expect(scope).toBeHidden();
+  await hold.check();
   await expect(scope).toHaveValue('screen');
   await expect(scope.locator('option')).toHaveText(['Cả phần đang thấy trên màn hình', 'Chỉ đoạn văn dưới con trỏ chuột']);
   mkdirSync('evidence', { recursive: true });
   await popup.screenshot({ path: 'evidence/hold-alt-popup.png' });
 
-  await hold.check();
   await scope.selectOption('paragraph');
   await popup.reload();
   await expect(hold).toBeChecked();
@@ -175,7 +181,7 @@ test('AC1: the popup has the switch (off) and the scope (whole screen); both are
 test('AC2: with the switch off, Alt does nothing and the method is on all the time', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
-  await chooseMethod(popup, B1.label);
+  await chooseMethod(popup, PINYIN.label);
   await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(40);
   await page.bringToFront();
   const on = await bodyHtml(page);
@@ -355,11 +361,11 @@ for (const m of TEXT_METHODS) {
   });
 }
 
-test('[D] AC3-AC6: the box shows for the word under the pointer while Alt is held, follows the pointer, and goes', async ({ openTestPage, openPopup }) => {
+test('[tooltip] AC3-AC6: the box shows for the word under the pointer while Alt is held, follows the pointer, and goes', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage('/tooltip.html');
   const popup = await openPopup();
   const html = await bodyHtml(page);
-  await setUp(page, popup, D);
+  await setUp(page, popup, TOOLTIP);
   const bank = await charPoint(page, '#bank', 1);
   await page.mouse.move(bank.x, bank.y);
   await page.waitForTimeout(400);
@@ -379,7 +385,7 @@ test('AC7: other keys do not end the hold; releasing Alt does, at once', async (
   const page = await openTestPage();
   const popup = await openPopup();
   const html = await bodyHtml(page);
-  await setUp(page, popup, B1);
+  await setUp(page, popup, PINYIN);
   await page.keyboard.down('Alt');
   await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(40);
   for (const key of ['q', 'Shift', 'ArrowDown']) await page.keyboard.press(key);
@@ -393,7 +399,7 @@ test('AC7: losing the window ends the hold and only a new press shows readings a
   const page = await openTestPage();
   const popup = await openPopup();
   const html = await bodyHtml(page);
-  await setUp(page, popup, B1);
+  await setUp(page, popup, PINYIN);
   await page.keyboard.down('Alt');
   await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(40);
   // Playwright keeps every page focused, so the event Alt+Tab causes is sent by hand; the key stays down.
@@ -422,7 +428,7 @@ test('AC7: losing the window ends the hold and only a new press shows readings a
 test('AC8: in an input, a textarea or an editable area Alt shows nothing and no key is blocked', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage('/hold-alt.html');
   const popup = await openPopup();
-  await setUp(page, popup, B1);
+  await setUp(page, popup, PINYIN);
   await page.evaluate(() => {
     const blocked: string[] = [];
     (window as unknown as { __blocked: string[] }).__blocked = blocked;
@@ -447,7 +453,7 @@ test('AC8: in an input, a textarea or an editable area Alt shows nothing and no 
   await expect.poll(() => markerIds(page)).toEqual([]);
 });
 
-for (const m of [...TEXT_METHODS, D]) {
+for (const m of [...TEXT_METHODS, TOOLTIP]) {
   test(`[${m.name}] AC9: 10 quick presses, short and long, end with a clean page and no warning`, async ({ openTestPage, openPopup }) => {
     const page = await openTestPage('/long.html');
     const popup = await openPopup();
@@ -468,7 +474,7 @@ for (const m of [...TEXT_METHODS, D]) {
   });
 }
 
-for (const m of [A, B1, D]) {
+for (const m of [FONT, PINYIN, TOOLTIP]) {
   test(`[${m.name}] AC9: Alt released while the method is still loading leaves the page untouched`, async ({ context, openTestPage, openPopup }) => {
     let loads = 0;
     await context.route(m.id === 'font' ? /\.woff2$/ : /\/reading\.js$/, async (route) => {
@@ -480,6 +486,7 @@ for (const m of [A, B1, D]) {
     const popup = await openPopup();
     const bad = watchLog(page);
     const html = await bodyHtml(page);
+    if (m.ruby) await storeSettings(popup, { ruby: m.ruby });
     await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
     await chooseMethod(popup, m.label);
     await page.bringToFront();
@@ -490,7 +497,7 @@ for (const m of [A, B1, D]) {
     await page.keyboard.down('Alt');
     await page.waitForTimeout(300);
     await page.keyboard.up('Alt');
-    // From here on nothing may be added, not even for a moment. (A puts its empty <style> in before it loads.)
+    // From here on nothing may be added, not even for a moment. (Đổi font puts its empty <style> in before it loads.)
     await page.evaluate(() => {
       const w = window as unknown as { __added: number };
       w.__added = 0;
@@ -510,10 +517,10 @@ for (const m of [A, B1, D]) {
   });
 }
 
-test('[B1] text the page adds or changes while Alt is held gets its reading, and the page keeps its change after release', async ({ openTestPage, openPopup }) => {
+test('[pinyin] text the page adds or changes while Alt is held gets its reading, and the page keeps its change after release', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
-  await setUp(page, popup, B1);
+  await setUp(page, popup, PINYIN);
   await page.keyboard.down('Alt');
   await expect.poll(() => page.locator('body ruby').count()).toBeGreaterThan(40);
   await page.click('#add');
@@ -526,7 +533,7 @@ test('[B1] text the page adds or changes while Alt is held gets its reading, and
 test('the paragraph scope reads <br><br> as a border inside one block', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage('/hold-alt.html');
   const popup = await openPopup();
-  await setUp(page, popup, B1, 'paragraph');
+  await setUp(page, popup, PINYIN, 'paragraph');
   const shown = () => page.evaluate(() => [...document.querySelectorAll('#breaks ruby')].map((r) => r.textContent).join(''));
   const { x, y } = await charPoint(page, '#breaks', 2);
   await page.mouse.move(x, y);
@@ -541,7 +548,7 @@ test('the paragraph scope reads <br><br> as a border inside one block', async ({
 test('AC6, paragraph: a block taller than the screen is read only where it is on screen, and scrolling adds to it', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage('/hold-alt.html');
   const popup = await openPopup();
-  await setUp(page, popup, B1, 'paragraph');
+  await setUp(page, popup, PINYIN, 'paragraph');
   await page.evaluate(() => document.querySelector('#huge')!.scrollIntoView());
   await page.mouse.move(100, 300);
   const lines = () => page.locator(`#huge > span[${MARKER}]`).count();
@@ -559,7 +566,7 @@ test('AC6, paragraph: a block taller than the screen is read only where it is on
 test('AC11: inside a scrolling area, the area is scrolled to keep the line under the pointer', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage('/hold-alt.html');
   const popup = await openPopup();
-  await setUp(page, popup, B1);
+  await setUp(page, popup, PINYIN);
   await page.evaluate(() => {
     document.querySelector('#inner')!.scrollIntoView({ block: 'center' });
     document.querySelector('#inner')!.scrollTop = 400;

@@ -9,7 +9,7 @@
 
 ## 教育部隸書 (TW-MOE-Li)
 
-- Font: 教育部隸書 (TW-MOE-Li) Version 3.00, © 中華民國教育部 (Ministry of Education, Taiwan). Used by method B2 when "Lệ thư" is chosen.
+- Font: 教育部隸書 (TW-MOE-Li) Version 3.00, © 中華民國教育部 (Ministry of Education, Taiwan). Used by method Ruby, with any reading, when "Lệ thư" is chosen.
 - Source: https://language.moe.gov.tw/material/info?m=9fe3fb11-c3d5-41f2-b029-6d18a2c2fd0d
 - License: Creative Commons Attribution-NoDerivs 3.0 Taiwan (CC BY-ND 3.0 TW), https://creativecommons.org/licenses/by-nd/3.0/tw/.
   The font file itself says: "This license allows for redistribution, commercial and non-commercial, as long as it is passed along

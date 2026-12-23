@@ -1,13 +1,14 @@
-import { test as base, chromium, expect, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, chromium, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { RubySettings, SettingsPatch } from '../../utils/settings';
 
 export const MARKER = 'data-phien-am';
-export const METHOD_COUNT = 8; // Tắt, A (font), B1/B2/B3 (ruby-pinyin, ruby-zhuyin, ruby-hanviet), D (tooltip), Dummy A, Dummy B
+export const METHOD_COUNT = 4; // Tắt, Đổi font, Ruby, Tooltip
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
 // Pages the local server hands out, by exact name.
@@ -26,6 +27,16 @@ export const CSP_POLICIES: Record<string, string> = {
 export function unpackedExtensionId(extensionPath: string): string {
   const hex = createHash('sha256').update(extensionPath).digest('hex').slice(0, 32);
   return [...hex].map((c) => String.fromCharCode('a'.charCodeAt(0) + parseInt(c, 16))).join('');
+}
+
+/** A browser with the extension, on a profile folder of its own. */
+export function launch(userDataDir: string): Promise<BrowserContext> {
+  // `channel: 'chromium'` is the full Chromium in new headless mode, which supports extensions.
+  return chromium.launchPersistentContext(userDataDir, {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
+  });
 }
 
 interface Fixtures {
@@ -66,12 +77,7 @@ export const test = base.extend<Fixtures>({
 
   context: async ({}, use) => {
     const userDataDir = mkdtempSync(path.join(tmpdir(), 'hanzi-inline-e2e-'));
-    // `channel: 'chromium'` is the full Chromium in new headless mode, which supports extensions.
-    const context = await chromium.launchPersistentContext(userDataDir, {
-      channel: 'chromium',
-      headless: true,
-      args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
-    });
+    const context = await launch(userDataDir);
     await use(context);
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });
@@ -102,7 +108,7 @@ export const test = base.extend<Fixtures>({
           }
           return false;
         };
-        // A page node taken out and later put back under the same parent (B1 restoring the original Text) is not damage.
+        // A page node taken out and later put back under the same parent (Ruby restoring the original Text) is not damage.
         const removedFrom = new WeakMap<Node, Node>();
         // Start after the page's own load: its HTML and scripts are not the extension's doing.
         const observe = () => new MutationObserver((records) => {
@@ -138,42 +144,47 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-export async function chooseMethod(popup: Page, label: string) {
-  await popup.getByLabel(label).check();
+/** Pick a method in the popup by its whole label. */
+export async function chooseMethod(popup: Page, label: 'Tắt' | 'Đổi font' | 'Ruby' | 'Tooltip') {
+  await popup.getByRole('group', { name: 'Phương pháp hiển thị' }).getByLabel(label, { exact: true }).check({ noWaitAfter: true });
 }
 
 export async function markerIds(page: Page): Promise<string[]> {
   return page.evaluate((m) => [...document.querySelectorAll(`[${m}]`)].map((el) => el.getAttribute(m) ?? ''), MARKER);
 }
 
-export async function outline(page: Page): Promise<string> {
-  return page.evaluate(() => getComputedStyle(document.documentElement).outlineColor);
-}
-
-export async function badgeText(page: Page): Promise<string> {
-  return page.locator(`div[${MARKER}]`).innerText();
-}
-
-// The four looks of B2 (#13): where the zhuyin goes, and the font of the characters.
-export interface ZhuyinLook {
-  position: 'side' | 'top';
-  font: 'page' | 'lishu';
-}
-export const ZHUYIN_LOOKS: ZhuyinLook[] = (['side', 'top'] as const).flatMap((position) =>
-  (['page', 'lishu'] as const).map((font) => ({ position, font })),
+/** Every choice of Ruby's options: 4 readings × Hán Việt off/on × 2 fonts. */
+export const COMBINATIONS: RubySettings[] = (['zhuyin-side', 'zhuyin-top', 'pinyin', 'none'] as const).flatMap((reading) =>
+  [false, true].flatMap((hanViet) => (['page', 'lishu'] as const).map((font) => ({ reading, hanViet, font }))),
 );
 
-// Store the look the way the popup does, without choosing B2 first: the page then gets it in one pass.
-export async function storeZhuyinLook(popup: Page, look: ZhuyinLook) {
-  await popup.evaluate(async ({ position, font }) => {
+/** A short name for a test title, e.g. `zhuyin-side + Hán Việt, lishu`. */
+export const nameOf = ({ reading, hanViet, font }: RubySettings) => `${reading}${hanViet ? ' + Hán Việt' : ''}, ${font}`;
+
+// Store settings the way the popup does, without the popup's controls: the page then gets them in one pass. The popup shows
+// them after a reload. Options left out of a group are the defaults, not what was stored.
+export async function storeSettings(popup: Page, patch: SettingsPatch) {
+  await popup.evaluate(async (patch) => {
     type Area = { get(key: string): Promise<{ settings?: object }>; set(items: object): Promise<void> };
     const { local } = (globalThis as unknown as { chrome: { storage: { local: Area } } }).chrome.storage;
     const { settings } = await local.get('settings');
-    await local.set({ settings: { ...settings, zhuyinPosition: position, zhuyinFont: font } });
-  }, look);
+    await local.set({ settings: { ruby: {}, ...settings, ...patch } });
+  }, patch);
 }
 
 /** How many clerical-script faces the page has registered. */
 export async function lishuFaces(page: Page): Promise<number> {
   return page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Phien Am Lishu')).length);
+}
+
+// The fonts Chromium really used to draw the first text node of an element, by family name.
+export async function usedFonts(cdp: CDPSession, selector: string): Promise<string[]> {
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  await cdp.send('DOM.getDocument', { depth: 0 });
+  const expression = `[...document.querySelector(${JSON.stringify(selector)}).childNodes].find((n) => n.nodeType === 3)`;
+  const { result } = await cdp.send('Runtime.evaluate', { expression });
+  const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId! });
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  return fonts.map((f) => f.familyName);
 }

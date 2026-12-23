@@ -24,7 +24,7 @@ function readFontChunks(): { file: string; range: string }[] {
 
 const fontChunks = readFontChunks();
 
-// TW-MOE-Li, the clerical-script font of B2: CC BY-ND, so the Ministry's file is packaged as it is, with its license.
+// TW-MOE-Li, the clerical-script font of method Ruby: CC BY-ND, so the Ministry's file is packaged as it is, with its license.
 const LISHU_DIR = 'fonts/tw-moe-li';
 const LISHU_FILES = ['TW-MOE-Li.ttf', 'LICENSE.txt'];
 

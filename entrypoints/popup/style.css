@@ -1,5 +1,9 @@
 body { width: 260px; margin: 0; padding: 12px; font: 14px system-ui, sans-serif; }
 h1 { font-size: 15px; margin: 0 0 10px; }
 fieldset { border: 1px solid #d0d5dd; border-radius: 6px; margin: 0 0 10px; padding: 8px 10px; }
+fieldset fieldset { margin: 4px 0; }
 label { display: block; padding: 3px 0; cursor: pointer; }
 select { width: 100%; margin-top: 4px; }
+[role="status"] { margin: 6px 0 0; }
+[role="status"]:empty { margin: 0; }
+[hidden] { display: none; }

@@ -1,7 +1,8 @@
-# Tooltip method (D, `tooltip`)
+# Method Tooltip (`tooltip`)
 
 Hover a Han character and a box appears near the pointer with the word under it and its pinyin, zhuyin and Hán Việt.
-The page's text is never changed. The method always shows all three readings and ignores the reading toggles.
+The page's text is never changed. `settings.tooltip` says which of the three rows the box has (all by default). At least one is always
+on: the popup disables the last ticked box, and stored settings with none are read as all three.
 
 ## How it works (`renderers/tooltip.ts`)
 
@@ -33,7 +34,7 @@ already under the pointer.
 
 ## Limits
 
-- No meaning (CC-CEDICT or Vietnamese) yet; no touch trigger; no keyboard trigger other than "hold Alt" mode; not run together with A or B.
+- No meaning (CC-CEDICT or Vietnamese) yet; no touch trigger; no keyboard trigger other than "hold Alt" mode; not run together with Đổi font or Ruby.
 - Text split across several text nodes (inline tags inside a word) is segmented per text node, so a word can be cut at a tag.
 - Text inside shadow roots of the page and inside iframes is not looked at (`caretPositionFromPoint` is called without `shadowRoots`).
 - In headless Chromium, several mouse steps over a form field stall about 3 s, with the extension off too, so the T5 test moves once per field.

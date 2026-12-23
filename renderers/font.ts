@@ -6,7 +6,7 @@ import { collectTextNodes, isEligibleText } from '../core/text-nodes';
 import { buildChunkIndex, chunksForText } from '../core/unicode-range';
 import type { HoldScope } from '../utils/settings';
 
-// Method A: force the page's text into Bpmf Huninn, a font that draws the zhuyin inside each Han character.
+// Method Đổi font: force the page's text into Bpmf Huninn, a font that draws the zhuyin inside each Han character.
 // While Alt is held (`hold`), only the elements holding text in scope are forced, each by a marker attribute.
 // The page's text is never touched; only a <style> and FontFace objects are added (all removed by disable()).
 

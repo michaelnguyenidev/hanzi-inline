@@ -10,22 +10,24 @@
     <fieldset id="methods">
       <legend>Phương pháp hiển thị</legend>
     </fieldset>
-    <fieldset id="zhuyin-position" hidden>
-      <legend>Vị trí zhuyin</legend>
+    <fieldset data-method="ruby" hidden>
+      <legend>Tùy chọn Ruby</legend>
+      <fieldset id="ruby-reading">
+        <legend>Phiên âm</legend>
+      </fieldset>
+      <label><input type="checkbox" name="rubyHanViet" /> Hán Việt (dưới chữ)</label>
+      <fieldset id="ruby-font">
+        <legend>Font</legend>
+      </fieldset>
+      <p role="status" id="ruby-status"></p>
     </fieldset>
-    <fieldset id="zhuyin-font" hidden>
-      <legend>Kiểu chữ</legend>
-    </fieldset>
-    <fieldset>
-      <legend>Loại phiên âm</legend>
-      <label><input type="checkbox" name="showPinyin" /> Pinyin</label>
-      <label><input type="checkbox" name="showZhuyin" /> Zhuyin</label>
-      <label><input type="checkbox" name="showHanViet" /> Hán Việt</label>
+    <fieldset data-method="tooltip" id="tooltip-rows" hidden>
+      <legend>Tùy chọn Tooltip</legend>
     </fieldset>
     <fieldset>
       <legend>Khi nào hiện</legend>
       <label><input type="checkbox" role="switch" name="holdAlt" /> Chỉ hiện khi giữ Alt</label>
-      <label>Phạm vi khi giữ Alt <select name="holdScope"></select></label>
+      <label id="hold-scope">Phạm vi khi giữ Alt <select name="holdScope"></select></label>
     </fieldset>
     <script type="module" src="./main.ts"></script>
   </body>
