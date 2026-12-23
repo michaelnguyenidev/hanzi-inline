@@ -30,29 +30,88 @@ export const TAIWAN_ZHUYIN_OVERRIDES: Record<string, string> = {
 const TURNS_INTO: ReadonlySet<string> = new Set(['白', '黄', '旧', '硬', '皱', '亮']);
 
 /**
+ * Words for hair, or for what goes on it, whose 发 pinyin-pro reads `fā`. One 发 in each, and no character outside
+ * the BMP: string indexes of these words are used as code point indexes.
+ */
+const HAIR_WORDS: readonly string[] = ['染发', '金发', '黑发', '秀发', '护发素', '发胶', '喷发胶', '发夹', '发丝'];
+
+/** Not hair, though the segmenter cuts them so that the hair word looks whole: 拉黑 + 发, 本金 + 发, 发 + 丝巾. */
+const LOOKS_LIKE_HAIR: readonly string[] = ['拉黑发', '本金发', '发丝巾'];
+
+/** What may stand between 理 or 洗 and 发 in the split verb: 理个发, 洗了发, 理一次发. */
+const BETWEEN: ReadonlySet<string> = new Set('了过完好个一两几次回趟下');
+/** After 洗 these two also mean "done, then send": 洗完发朋友圈. */
+const DONE: ReadonlySet<string> = new Set('完好');
+
+/** 按理 and 照理 are "by rights" (按理发工资), unless a barber's word follows (按理发店的规定). */
+const BARBER: ReadonlySet<string> = new Set('店师厅馆室廊员');
+
+/**
  * 髮 (hair) is fà, and pinyin-pro often answers fā, the reading of 發 (send). Changes `fā` only, so the neutral
- * tone of 頭髮 stays. A `MAINLAND_OVERRIDES` row cannot do this: simplified writes both as 发, and a row 理发
- * would also take 管理发展. So: 髮 as written is hair, and a written 发 is hair in 理发 and 洗发 when 理 or 洗
- * starts a word and 发 is in that word or is a word alone, except before what washing turns a thing into
- * (洗发白: 发 is "turn" there). `chars` is the text as written, `simplified` and `pinyin` are aligned with it,
- * one entry per code point.
+ * tone of 頭髮 stays. `MAINLAND_OVERRIDES` rows cannot do this: simplified writes both as 发, and a row 理发
+ * would also take 管理发展. So: 髮 as written is hair, and a written 发 is hair in a word of `HAIR_WORDS` or after
+ * 理 or 洗, where the word boundaries allow it. `chars` is the text as written, `simplified` and `pinyin` are
+ * aligned with it, one entry per code point.
  */
 export function fixHairPinyin(chars: readonly string[], simplified: readonly string[], pinyin: readonly string[]): string[] {
-  let words: { start: number; length: number }[] | undefined; // the word over each code point, cut only if needed
+  let cut: Word[] | undefined; // only if a candidate needs it
+  const words = () => (cut ??= wordsByCodePoint(simplified.join('')));
   return pinyin.map((py, i) => {
     if (py !== 'fā') return py;
     if (chars[i] === '髮') return 'fà';
-    if (chars[i] !== '发' || (simplified[i - 1] !== '理' && simplified[i - 1] !== '洗')) return py;
-    if (simplified[i - 1] === '洗' && TURNS_INTO.has(simplified[i + 1] ?? '')) return py;
-    words ??= wordsByCodePoint(simplified.join(''));
-    const verb = words[i - 1]!;
-    const hair = words[i]!;
-    return verb.start === i - 1 && (hair === verb || (hair.start === i && hair.length === 1)) ? 'fà' : py;
+    if (chars[i] !== '发') return py;
+    return inHairWord(simplified, i, words) || afterVerb(simplified, i, words) ? 'fà' : py;
   });
 }
 
-function wordsByCodePoint(text: string): { start: number; length: number }[] {
-  const out: { start: number; length: number }[] = [];
+/**
+ * Is the 发 at `i` in a word of `HAIR_WORDS`? No word may reach into it from the left (污染发生, 资金发放). On the
+ * right, only a word that starts where the hair word does may run past it (金发女郎, but not 金发给).
+ */
+function inHairWord(text: readonly string[], i: number, words: () => Word[]): boolean {
+  return HAIR_WORDS.some((word) => {
+    const start = i - word.indexOf('发');
+    const end = start + word.length;
+    if (!standsAt(text, word, start) || words()[start]!.start !== start) return false;
+    const last = words()[end - 1]!;
+    if (last.start !== start && last.start + last.length > end) return false;
+    return !LOOKS_LIKE_HAIR.some((other) => {
+      const from = i - other.indexOf('发');
+      return standsAt(text, other, from) && words()[from]!.start === from;
+    });
+  });
+}
+
+/**
+ * Is the 发 at `i` the object of 理 or 洗? The verb must start a word, and 发 must be in that word or be a word
+ * alone. Not before what washing turns a thing into (洗发白: 发 is "turn" there).
+ */
+function afterVerb(text: readonly string[], i: number, words: () => Word[]): boolean {
+  let at = i - 1;
+  while (BETWEEN.has(text[at] ?? '')) at--;
+  const next = text[i + 1] ?? '';
+  if (text[at] === '洗') {
+    if (TURNS_INTO.has(next) || text.slice(at + 1, i).some((ch) => DONE.has(ch))) return false;
+  } else if (text[at] !== '理') return false;
+  const verb = words()[at]!;
+  const hair = words()[i]!;
+  if (verb.start !== at || (hair !== verb && (hair.start !== i || hair.length !== 1))) return false;
+  if (text[at] !== '理') return true;
+  const byRights = (text[at - 1] === '按' || text[at - 1] === '照') && words()[at - 1]!.length === 1;
+  return !byRights || BARBER.has(next);
+}
+
+function standsAt(text: readonly string[], word: string, start: number): boolean {
+  return start >= 0 && Array.from(word).every((ch, k) => text[start + k] === ch);
+}
+
+interface Word {
+  start: number;
+  length: number;
+}
+
+function wordsByCodePoint(text: string): Word[] {
+  const out: Word[] = [];
   for (const { segment } of new Intl.Segmenter('zh', { granularity: 'word' }).segment(text)) {
     const word = { start: out.length, length: Array.from(segment).length };
     for (let i = 0; i < word.length; i++) out.push(word);
