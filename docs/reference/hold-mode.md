@@ -54,7 +54,7 @@ Headless Chromium, 1280×720, `tests/e2e/hold.spec.ts`; the numbers move with ma
 
 | What | Đổi font | Ruby, page font | Ruby in clerical script | Bound |
 |---|---|---|---|---|
-| All text on screen of `long.html` shown, after the 150 ms: CI runner | 36–56 ms | 15–40 ms | see the CI log | 300 ms |
+| All text on screen of `long.html` shown, after the 150 ms: CI runner | 36–56 ms | 13–44 ms | 35–49 ms | 300 ms |
 | The same on a busy development machine | 145–338 ms | 43–176 ms (256 and 299 ms once each) | 194–281 ms | 300 ms |
 | Movement of the line on press and on release | 0.5 px | 0 px | 0.5 px | 5 px |
 

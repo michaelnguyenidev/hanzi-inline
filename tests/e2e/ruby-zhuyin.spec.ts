@@ -96,7 +96,7 @@ for (const look of LOOKS) {
   });
 }
 
-// Everything Ruby can draw, at many widths. 床窗莊狀 and 長說 have the widest Hán Việt; an indent must not repeat in the boxes.
+// Everything Ruby can draw, at many widths. 床窗莊狀 and 長說 have the widest Hán Việt.
 const LINES = '銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」他還是很快樂；一直為人民服務！床窗莊狀，長說好嗎？對、好。';
 for (const ruby of COMBINATIONS.filter(({ reading, hanViet }) => reading !== 'none' || hanViet)) {
   for (const size of ruby.reading === 'zhuyin-side' ? [14, 20] : [20]) {

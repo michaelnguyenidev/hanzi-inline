@@ -63,7 +63,7 @@ element per annotated character:
 - **Hán Việt below** is a `<ruby>` with `ruby-position: under`, small (.34em) and with .25em free on each side, so the syllables of two
   neighbours never touch.
 - **The box around the inner `<ruby>`** (zhuyin at the side) is `inline-block`. Without it the lines no longer break between
-  characters and a sentence runs out of its paragraph. It resets `text-indent`, which it would otherwise repeat at every character.
+  characters and a sentence runs out of its paragraph.
   Things that do not work instead: `white-space: normal` on the inner `<ruby>` parts the character from its zhuyin; `<wbr>` lets ， and 。
   start a line; `inline-block` on a `<ruby>` breaks its ruby layout.
 - `ruby-zhuyin.spec.ts` (AC9) checks all of this for every combination with an annotation, at 66 widths from 120 to 640 px.
@@ -88,6 +88,15 @@ Headless Chromium, the test page `test-pages/long.html` (2,001 text nodes: one h
 | Longest gap in the page's own 5 ms timer | 103–168 ms (the first walk of the page) |
 | Whole pass | 5–10 s, mostly layout of the new ruby between batches |
 
+The combinations the test runs, on the CI runner (one run, #15), which is faster and quieter than the machine of the other tables:
+
+| Combination | Whole pass | Longest batch | Longest gap |
+|---|---|---|---|
+| zhuyin at the side | 1.2 s | 23 ms | 96 ms |
+| zhuyin at the side + Hán Việt, clerical script | 2.5 s | 18 ms | 136 ms |
+| zhuyin above + Hán Việt | 1.5 s | 16 ms | 124 ms |
+| pinyin above + Hán Việt | 1.5 s | 19 ms | 90 ms |
+
 Zhuyin on the same page, without Hán Việt (three runs each, the machine shared with other work):
 
 | Look | Whole pass | Longest batch | Longest gap |
@@ -99,7 +108,7 @@ Zhuyin on the same page, without Hán Việt (three runs each, the machine share
 
 At the side, a paragraph of 16 px text with `line-height: 24px` grows from 48 to 50 px over two lines.
 
-The numbers move with machine load; the test asserts only the bounds (longest batch < 100 ms, gap < 250 ms).
+The numbers move with machine load (on a busy development machine even zhuyin at the side goes over the bounds, so read the CI run); the test asserts only the bounds (longest batch < 100 ms, gap < 250 ms).
 If the page is in a background tab, Chromium itself slows its timers and the same pass shows gaps over a second: that is the
 browser, not Ruby blocking the page, so the test brings the page to the front before measuring.
 

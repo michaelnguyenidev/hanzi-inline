@@ -48,9 +48,9 @@ ${RUBY} rt[data-hv]::before { content: attr(data-hv); }`;
 const HAN_VIET_ALONE_CSS = `
 ${RUBY} { ruby-position: under; }`;
 // With zhuyin at the side, a <ruby> right inside the other takes away the line breaks between characters; in a box of its own
-// it does not. The box must not repeat the paragraph's indent.
+// it does not.
 const BOX_CSS = `
-${BOX} { display: inline-block; text-indent: 0; }`;
+${BOX} { display: inline-block; }`;
 
 // The unmodified file of the Ministry (CC BY-ND: no subset, no woff2). It has about 4,800 characters; the others, and the
 // annotations, use the page's font.
