@@ -16,14 +16,18 @@ So one entry can hold `lā` and `ㄌㄜˋ` (垃): a regional difference, not a m
    words by itself, no segmenter needed. Before the lookup, `index.ts` loads the override layers with `customPinyin`.
 3. **`MAINLAND_OVERRIDES`** in `overrides.ts`: simplified phrase to pinyin, one syllable per character.
    Each row needs a sentence in `tests/fixtures/polyphones.json` that contains it (a unit test checks that).
-   After the lookup, `fixHairPinyin` in the same file turns `fā` into `fà` for hair (#18). It is a rule, not a row, because
-   simplified writes hair 髮 and "send" 發 both as 发, and a row 理发 also took 管理发展 and 清洗发动机:
+   After the lookup, `fixHairPinyin` in the same file turns `fā` into `fà` for hair (#18, #19). It is a rule, not a row,
+   because simplified writes hair 髮 and "send" 發 both as 发, and a row 理发 also took 管理发展 and 清洗发动机:
    - 髮 as written is always hair;
-   - a written 发 is hair after 理 or 洗 when `Intl.Segmenter` starts a word at 理 or 洗 and puts 发 in that word or alone,
-     except 洗 + 发 before 白 黄 旧 硬 皱 亮 (洗发白, "washed until it fades").
+   - a written 发 is hair in a word of `HAIR_WORDS` (染发, 金发, 发丝 …) when no `Intl.Segmenter` word reaches into it
+     from the left (污染发生) and none runs past it on the right, unless that word starts where the hair word does
+     (金发女郎). `LOOKS_LIKE_HAIR` lists what the segmenter cuts too finely to tell (本金发还, 拉黑发);
+   - a written 发 is hair after 理 or 洗, also split (理个发, 洗了发), when a word starts at 理 or 洗 and 发 is in that
+     word or alone. Not 洗 + 发 before 白 黄 旧 硬 皱 亮 (洗发白, "washed until it fades"), not 洗完发 or 洗好发 (often
+     "wash, then send"), and not 按理发 or 照理发 ("by rights") unless a barber's word follows (按理发店).
 
-   Not covered, so still `fā` in simplified text: other hair words (染发, 金发, 护发素) and split forms (理个发, 理了发).
-   The boundaries are ICU's, so a rare sentence can still go wrong (按理发工资 reads `fà`).
+   Not covered, so still `fā` in simplified text: hair words missing from the list (发根, 发质, 护发 outside 护发素).
+   The boundaries are ICU's and the rule reads no meaning, so a rare sentence can still go wrong (理了发消息 reads `fà`).
 4. **`zhuyin.ts`**: pinyin syllable to zhuyin by table. First tone has no mark, neutral tone is `˙` before the syllable.
    This is the Mainland zhuyin; step 6 lays the Taiwan one over it.
 5. **`hanviet.ts`**: `hanViet: string[]` (the default reading first), looked up by the **original character plus its pinyin**,
