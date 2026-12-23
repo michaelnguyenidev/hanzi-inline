@@ -16,18 +16,22 @@ So one entry can hold `lā` and `ㄌㄜˋ` (垃): a regional difference, not a m
    words by itself, no segmenter needed. Before the lookup, `index.ts` loads the override layers with `customPinyin`.
 3. **`MAINLAND_OVERRIDES`** in `overrides.ts`: simplified phrase to pinyin, one syllable per character.
    Each row needs a sentence in `tests/fixtures/polyphones.json` that contains it (a unit test checks that).
-   After the lookup, `fixHairPinyin` in the same file turns `fā` into `fà` for hair (#18, #19). It is a rule, not a row,
+   After the lookup, `fixHairPinyin` in the same file turns `fā` into `fà` for hair (#18, #19, #20). It is a rule, not a row,
    because simplified writes hair 髮 and "send" 發 both as 发, and a row 理发 also took 管理发展 and 清洗发动机:
    - 髮 as written is always hair;
-   - a written 发 is hair in a word of `HAIR_WORDS` (染发, 金发, 发丝 …) when no `Intl.Segmenter` word reaches into it
+   - a written 发 is hair in a word of `HAIR_WORDS` (染发, 护发, 发质 …) when no `Intl.Segmenter` word reaches into it
      from the left (污染发生) and none runs past it on the right, unless that word starts where the hair word does
-     (金发女郎). `LOOKS_LIKE_HAIR` lists what the segmenter cuts too finely to tell (本金发还, 拉黑发);
-   - a written 发 is hair after 理 or 洗, also split (理个发, 洗了发), when a word starts at 理 or 洗 and 发 is in that
-     word or alone. Not 洗 + 发 before 白 黄 旧 硬 皱 亮 (洗发白, "washed until it fades"), not 洗完发 or 洗好发 (often
-     "wash, then send"), and not 按理发 or 照理发 ("by rights") unless a barber's word follows (按理发店).
+     (金发女郎). `LOOKS_LIKE_HAIR` lists what the segmenter cuts too finely to tell (本金发还, 群发量), and 发色团 and
+     发色剂, where 发色 is "produce a colour";
+   - a written 发 is hair after 理, 洗, 染, 剪 or 烫, also split (理个发, 染了发), when a word starts at the verb and 发 is in
+     that word or alone. Not 按理发 or 照理发 ("by rights") unless a barber's word follows (按理发店). After the other four
+     verbs, not before what a thing turns into, 白 黄 旧 硬 皱 亮 黑 (洗发白, "washed until it fades"); after 染, 剪, 烫,
+     not before 给 到 往 货 (剪了发给我 and 染了发货 are "send"); and 洗 or 剪 + 完 or 好 + 发 stays `fā` (often
+     "wash, then send").
 
-   Not covered, so still `fā` in simplified text: hair words missing from the list (发根, 发质, 护发 outside 护发素).
-   The boundaries are ICU's and the rule reads no meaning, so a rare sentence can still go wrong (理了发消息 reads `fà`).
+   Not covered: 盘发 (updo) and 发圈 (hair tie) stay `fā`, because they also mean other things (大盘发力; 发圈 is also
+   "post to Moments"). The boundaries are ICU's and the rule reads no meaning, so a rare sentence can still go wrong
+   (理了发消息, 剪了发邮件 and 发带图的消息 read `fà`).
 4. **`zhuyin.ts`**: pinyin syllable to zhuyin by table. First tone has no mark, neutral tone is `˙` before the syllable.
    This is the Mainland zhuyin; step 6 lays the Taiwan one over it.
 5. **`hanviet.ts`**: `hanViet: string[]` (the default reading first), looked up by the **original character plus its pinyin**,
@@ -90,7 +94,7 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 
 ## Size
 
-The core is not in the content script. It is built as its own file, `reading.js` (1,001,358 bytes, 399,950 with `gzip -9`; before the
+The core is not in the content script. It is built as its own file, `reading.js` (1,002,411 bytes, 400,337 with `gzip -9`; before the
 Taiwan zhuyin data of #14 it was 581,470 and 269,851), and Ruby and Tooltip import it through `core/reading-loader.ts` when they are
 turned on; Tắt, Đổi font, and Ruby with no reading and no Hán Việt never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
 

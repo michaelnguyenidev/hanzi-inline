@@ -27,21 +27,33 @@ export const TAIWAN_ZHUYIN_OVERRIDES: Record<string, string> = {
   藏起來: 'ㄘㄤˊ ㄑㄧˇ ㄌㄞˊ',
 };
 
-const TURNS_INTO: ReadonlySet<string> = new Set(['白', '黄', '旧', '硬', '皱', '亮']);
+/** What a thing turns into: 洗发白, 剪了发黄的照片, 洗了发黑的衣服. 发 is "turn" there. */
+const TURNS_INTO: ReadonlySet<string> = new Set(['白', '黄', '旧', '硬', '皱', '亮', '黑']);
 
 /**
  * Words for hair, or for what goes on it, whose 发 pinyin-pro reads `fā`. One 发 in each, and no character outside
  * the BMP: string indexes of these words are used as code point indexes.
  */
-const HAIR_WORDS: readonly string[] = ['染发', '金发', '黑发', '秀发', '护发素', '发胶', '喷发胶', '发夹', '发丝'];
+const HAIR_WORDS: readonly string[] = [
+  '染发', '金发', '黑发', '秀发', '束发', '植发', '护发', '护发素', '发胶', '喷发胶', '发夹', '发丝',
+  '发质', '发根', '发梢', '发带', '发箍', '发量', '发色', '发饰', '发膜', '发蜡',
+];
 
 /** Not hair, though the segmenter cuts them so that the hair word looks whole: 拉黑 + 发, 本金 + 发, 发 + 丝巾. */
-const LOOKS_LIKE_HAIR: readonly string[] = ['拉黑发', '本金发', '发丝巾'];
+const LOOKS_LIKE_HAIR: readonly string[] = [
+  '拉黑发', '本金发', '群发量', '日发量', '首发量', '发丝巾', '发质检', '发质保', '发质押', '发色团', '发色剂',
+];
 
-/** What may stand between 理 or 洗 and 发 in the split verb: 理个发, 洗了发, 理一次发. */
+/** The verbs besides 理 that take 发 (hair) as their object. */
+const HAIR_VERBS: ReadonlySet<string> = new Set('洗染剪烫');
+
+/** What may stand between such a verb and 发: 理个发, 洗了发, 理一次发. */
 const BETWEEN: ReadonlySet<string> = new Set('了过完好个一两几次回趟下');
-/** After 洗 these two also mean "done, then send": 洗完发朋友圈. */
+/** After 洗 or 剪 these two also mean "done, then send": 洗完发朋友圈, 视频剪好发群里. */
 const DONE: ReadonlySet<string> = new Set('完好');
+
+/** After 染, 剪 or 烫 these make 发 "send": 剪了发给我, 熨烫了发货. */
+const SENT: ReadonlySet<string> = new Set('给到往货');
 
 /** 按理 and 照理 are "by rights" (按理发工资), unless a barber's word follows (按理发店的规定). */
 const BARBER: ReadonlySet<string> = new Set('店师厅馆室廊员');
@@ -50,8 +62,8 @@ const BARBER: ReadonlySet<string> = new Set('店师厅馆室廊员');
  * 髮 (hair) is fà, and pinyin-pro often answers fā, the reading of 發 (send). Changes `fā` only, so the neutral
  * tone of 頭髮 stays. `MAINLAND_OVERRIDES` rows cannot do this: simplified writes both as 发, and a row 理发
  * would also take 管理发展. So: 髮 as written is hair, and a written 发 is hair in a word of `HAIR_WORDS` or after
- * 理 or 洗, where the word boundaries allow it. `chars` is the text as written, `simplified` and `pinyin` are
- * aligned with it, one entry per code point.
+ * 理 or a verb of `HAIR_VERBS`, where the word boundaries allow it. `chars` is the text as written, `simplified`
+ * and `pinyin` are aligned with it, one entry per code point.
  */
 export function fixHairPinyin(chars: readonly string[], simplified: readonly string[], pinyin: readonly string[]): string[] {
   let cut: Word[] | undefined; // only if a candidate needs it
@@ -83,16 +95,19 @@ function inHairWord(text: readonly string[], i: number, words: () => Word[]): bo
 }
 
 /**
- * Is the 发 at `i` the object of 理 or 洗? The verb must start a word, and 发 must be in that word or be a word
- * alone. Not before what washing turns a thing into (洗发白: 发 is "turn" there).
+ * Is the 发 at `i` the object of 理, 洗, 染, 剪 or 烫? The verb must start a word, and 发 must be in that word or be a
+ * word alone. The guards on what follows are for every verb but 理.
  */
 function afterVerb(text: readonly string[], i: number, words: () => Word[]): boolean {
   let at = i - 1;
   while (BETWEEN.has(text[at] ?? '')) at--;
   const next = text[i + 1] ?? '';
-  if (text[at] === '洗') {
-    if (TURNS_INTO.has(next) || text.slice(at + 1, i).some((ch) => DONE.has(ch))) return false;
-  } else if (text[at] !== '理') return false;
+  const does = text[at] ?? '';
+  if (does !== '理') {
+    if (!HAIR_VERBS.has(does) || TURNS_INTO.has(next)) return false;
+    if (does !== '洗' && SENT.has(next)) return false;
+    if ((does === '洗' || does === '剪') && text.slice(at + 1, i).some((ch) => DONE.has(ch))) return false;
+  }
   const verb = words()[at]!;
   const hair = words()[i]!;
   if (verb.start !== at || (hair !== verb && (hair.start !== i || hair.length !== 1))) return false;
