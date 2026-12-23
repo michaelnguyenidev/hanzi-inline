@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { chooseMethod, expect, markerIds, METHOD_COUNT, test } from './fixtures';
+import { chooseMethod, expect, markerIds, storeSettings, test } from './fixtures';
 
-// Phase 2, method A (id `font`): Bpmf Huninn forced on the page's Han text. Test names carry the issue's AC numbers.
+// Method Đổi font (id `font`, #5): Bpmf Huninn forced on the page's Han text. Test names carry the issue's AC numbers.
 
-const LABEL = 'A — Đổi font';
+const LABEL = 'Đổi font';
 const FAMILY = 'Bpmf Huninn';
 const SAMPLES = ['h1', 'h2', 'p', 'input', 'textarea', '[contenteditable]', 'pre', 'code', '#dynamic'];
 const EVIDENCE_DIR = 'evidence';
@@ -34,14 +34,12 @@ async function pageText(page: Page) {
   return page.evaluate(() => document.body.textContent);
 }
 
-test('AC1: the popup offers A next to Tắt, Dummy A and Dummy B', async ({ openPopup }) => {
+test('AC1: the popup offers Đổi font, with value font', async ({ openPopup }) => {
   const popup = await openPopup();
-  await expect(popup.getByRole('radio')).toHaveCount(METHOD_COUNT);
-  for (const label of ['Tắt', LABEL, 'Dummy A', 'Dummy B']) await expect(popup.getByLabel(label)).toBeVisible();
-  await expect(popup.getByLabel(LABEL)).toHaveAttribute('value', 'font');
+  await expect(popup.getByRole('radio', { name: LABEL })).toHaveAttribute('value', 'font');
 });
 
-test('AC2: A draws the page in Bpmf Huninn (evidence screenshot saved)', async ({ openTestPage, openPopup }) => {
+test('AC2: Đổi font draws the page in Bpmf Huninn (evidence screenshot saved)', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   expect(await fontFaces(page)).toEqual([]);
@@ -53,14 +51,13 @@ test('AC2: A draws the page in Bpmf Huninn (evidence screenshot saved)', async (
   await page.screenshot({ path: `${EVIDENCE_DIR}/font-basic.png`, fullPage: true });
 });
 
-test('AC3: A ignores the three reading toggles', async ({ openTestPage, openPopup }) => {
+test('AC3: the options of Ruby and Tooltip change nothing', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
-  await popup.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
-  await popup.getByRole('checkbox', { name: 'Hán Việt' }).uncheck();
-  await expect(popup.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await storeSettings(popup, { ruby: { reading: 'none', hanViet: true, font: 'lishu' }, tooltip: { pinyin: true, zhuyin: false, hanViet: false } });
   await chooseMethod(popup, LABEL);
   await expectFontApplied(page);
+  expect((await markerIds(page)).filter((id) => !id.startsWith('font'))).toEqual([]);
 });
 
 test('AC4 + AC10: input, textarea, contenteditable, pre and code keep their font; the text is not changed', async ({ openTestPage, openPopup }) => {
@@ -76,14 +73,14 @@ test('AC4 + AC10: input, textarea, contenteditable, pre and code keep their font
   expect(await pageText(page)).toBe(textBefore);
 });
 
-test('AC5: from A to Tắt or Dummy B, the page is back as it was', async ({ openTestPage, openPopup }) => {
+test('AC5: from Đổi font to Tắt or Tooltip, the page is back as it was', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   const before = await families(page);
   const warnings: string[] = [];
   page.on('console', (msg) => msg.text().includes('Tắt chưa sạch') && warnings.push(msg.text()));
 
-  for (const [label, left] of [['Tắt', []], ['Dummy B', ['dummy-b', 'dummy-b']]] as const) {
+  for (const [label, left] of [['Tắt', []], ['Tooltip', ['tooltip']]] as const) {
     await chooseMethod(popup, LABEL);
     await expectFontApplied(page);
     await chooseMethod(popup, label);
@@ -94,7 +91,7 @@ test('AC5: from A to Tắt or Dummy B, the page is back as it was', async ({ ope
   expect(warnings).toEqual([]);
 });
 
-for (const last of ['A', 'Tắt', 'Dummy B']) {
+for (const last of ['Đổi font', 'Tắt', 'Tooltip'] as const) {
   test(`AC6: 10 quick switches ending on ${last} leave exactly that state, with no dirty-off warning`, async ({ openTestPage, openPopup }) => {
     const page = await openTestPage();
     const popup = await openPopup();
@@ -102,16 +99,15 @@ for (const last of ['A', 'Tắt', 'Dummy B']) {
     const warnings: string[] = [];
     page.on('console', (msg) => msg.text().includes('[phien-am]') && msg.type() === 'warning' && warnings.push(msg.text()));
 
-    const labels = [LABEL, 'Tắt', LABEL, 'Dummy B', LABEL, 'Tắt', LABEL, 'Dummy B', 'Tắt', LABEL];
-    const ending = last === 'A' ? LABEL : last;
-    for (const label of [...labels.slice(0, 9), ending]) await popup.getByLabel(label).check({ noWaitAfter: true });
+    const labels = [LABEL, 'Tắt', LABEL, 'Tooltip', LABEL, 'Tắt', LABEL, 'Tooltip', last === 'Tắt' ? LABEL : 'Tắt', last] as const;
+    for (const label of labels) await chooseMethod(popup, label);
 
-    if (last === 'A') {
+    if (last === LABEL) {
       await expectFontApplied(page);
       expect(await markerIds(page)).toContain('font');
     } else {
       await expect.poll(() => fontFaces(page)).toEqual([]);
-      await expect.poll(() => markerIds(page)).toEqual(last === 'Tắt' ? [] : ['dummy-b', 'dummy-b']);
+      await expect.poll(() => markerIds(page)).toEqual(last === 'Tắt' ? [] : ['tooltip']);
       expect(await families(page)).toEqual(before);
     }
     expect(warnings).toEqual([]);
@@ -147,7 +143,7 @@ for (const policy of ['font-src', 'default-src']) {
 
 // The content script's second way in: the page (or its CSP) refuses the font by URL, so the bytes are read
 // in the content script. The test forces the refusal by aborting the browser's own font fetches.
-test('AC7: when the font URL is refused, the bytes are read in the content script and A still works', async ({ context, openTestPage, openPopup }) => {
+test('AC7: when the font URL is refused, the bytes are read in the content script and Đổi font still works', async ({ context, openTestPage, openPopup }) => {
   await context.route(/\/fonts\/bpmf-huninn\/.*\.woff2$/, (route) =>
     route.request().resourceType() === 'font' ? route.abort() : route.continue(),
   );
@@ -170,7 +166,7 @@ test('AC7: when the font URL is refused, the bytes are read in the content scrip
   expect(await families(page)).toEqual(before);
 });
 
-test('AC8: A makes no request outside the extension and the page origin', async ({ openTestPage, openPopup, baseUrl, requests }) => {
+test('AC8: Đổi font makes no request outside the extension and the page origin', async ({ openTestPage, openPopup, baseUrl, requests }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   await chooseMethod(popup, LABEL);
@@ -193,7 +189,7 @@ test('AC10: while Tắt, the page has no marker, no FontFace and the same fonts'
   expect((await families(page))['p']).not.toContain(FAMILY);
 });
 
-test('AC10: the page gains only marked nodes while A is on and off again', async ({ openTestPage, openPopup }) => {
+test('AC10: the page gains only marked nodes while Đổi font is on and off again', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   await chooseMethod(popup, LABEL);

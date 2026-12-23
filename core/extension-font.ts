@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 
-// Loading a font file of the extension's own package into the page (methods A and B2). The browser fetches it from the
+// Loading a font file of the extension's own package into the page (methods Đổi font and Ruby). The browser fetches it from the
 // extension URL; if the page refuses that, the content script reads the same bytes and hands them over (a page's CSP
 // does not apply to bytes). Nothing here touches `document.fonts`: the caller adds the face and removes it again.
 

@@ -5,30 +5,44 @@ import { loadReading, warmReading, type Lookup, type ReadingApi } from './readin
 import { MARKER_ATTR, type Hold, type Renderer } from './renderer';
 import { onScreen, paragraphAt, sameParagraph, watchScope, type Paragraph } from './scope';
 import { collectTextNodes, hasHan, isEligibleText } from './text-nodes';
-import type { HoldScope, MethodId, Settings } from '../utils/settings';
+import type { HoldScope, Settings } from '../utils/settings';
 
-// The shared page walker of the ruby methods (B1 pinyin, B2 zhuyin, B3 Han Viet). Every page text node with Han
-// characters is swapped for a marked <span> holding <ruby>字<rt data-rt="zì"></rt></ruby>. The <rt> is empty and the
-// annotation is drawn by CSS from data-rt, so the DOM text (copy, textContent) is exactly the page's own.
-// disable() puts the original Text objects back. A method differs only in its `annotate` function and, for B2, in a `Look`.
+// The page walker of method Ruby. Every page text node with Han characters is swapped for a marked <span> holding, for each
+// character, what `Look.draw` makes of it: a <ruby> whose <rt> elements are empty. The annotations are drawn by CSS from
+// attributes, so the DOM text (copy, textContent) is exactly the page's own. disable() puts the original Text objects back.
+// What a choice of settings draws, and how, is a `Look` (renderers/ruby.ts); this file knows only text nodes.
 // While Alt is held (`hold`), only the text in scope is swapped, and the line being read is kept in place (core/anchor.ts).
-// enable() first loads the reading core (core/reading-loader.ts); it is not in the content script's bundle.
+// enable() first loads the reading core (core/reading-loader.ts), if the look reads anything; it is not in the content script's bundle.
 
-const RT_ATTR = 'data-rt';
 const BUDGET_MS = 8; // per batch; well under the 50 ms long-task line
 const HOLD_BUDGET_MS = 40; // little text, wanted at once: fewer, longer batches cost fewer layouts
 
-export type Segment = { text: string; annotation: string | null };
+/**
+ * The marker value of the wrappers, and of the one outermost <ruby> of a character. Whatever a look adds inside that
+ * <ruby> has another value (`ruby-…`): disable() finds the wrappers by this one.
+ */
+export const RUBY_ID = 'ruby';
 
-/** What to draw over one Han character; `null` draws nothing (the character stays plain text). */
-export type Annotate = (reading: ReadingChar) => string | null;
+/** What is drawn for one Han character; a part that is `null` is not drawn. */
+export interface Annotation {
+  reading: string | null;
+  hanViet: string | null;
+}
 
-/** How a method draws, when that is more than the annotation over the character (B2: position and font). */
+export type Segment = { text: string; annotation: Annotation | null };
+
+/** What to draw for one Han character; `null` draws nothing. */
+export type Annotate = (reading: ReadingChar) => Annotation | null;
+
+/** What one choice of settings draws, and how. */
 export interface Look {
-  /** Added after the walker's own rules. */
-  css?: string;
-  /** The attributes of an <rt>, for the CSS to draw from; without it, `data-rt` holds the annotation. */
-  rtAttributes?: (annotation: string) => Record<string, string>;
+  /** `null`: no reading at all, only the font; the reading core is then not loaded. */
+  annotate: Annotate | null;
+  /** The element for an annotated character. Its marker is RUBY_ID, and its textContent is `char`. */
+  draw: (char: string, annotation: Annotation) => HTMLElement;
+  /** The nodes for text with no annotation; their joined text is `text`. Without it, one plain text node. */
+  drawPlain?: (text: string) => Node[];
+  css: string;
   /** Give each wrapper the font-family of the text it replaces, as `--phien-am-font`: CSS cannot say "this font, then the inherited list". */
   pageFont?: boolean;
   /** Loads what the look needs without touching the page; also called ahead of time in "hold Alt" mode. */
@@ -52,20 +66,12 @@ export function segments(text: string, annotate: Annotate, lookup: Lookup): Segm
   return out;
 }
 
-export function createRubyRenderer(
-  ID: Exclude<MethodId, 'off'>,
-  annotate: Annotate,
-  load: () => Promise<ReadingApi> = loadReading,
-  lookFor: (settings: Settings) => Look = () => ({}),
-): Renderer {
-  const LOG = `[phien-am] ${ID}:`;
-  const CSS =
-    `ruby[${MARKER_ATTR}="${ID}"] > rt::before { content: attr(${RT_ATTR}); }\n` +
-    // The annotation is drawn, not text: keep it out of selection highlight and clicks.
-    `ruby[${MARKER_ATTR}="${ID}"] > rt { user-select: none; pointer-events: none; }`;
+/** `lookFor` gives `null` for settings that show nothing: the page is then not touched at all. */
+export function createRubyRenderer(lookFor: (settings: Settings) => Look | null, load: () => Promise<ReadingApi> = loadReading): Renderer {
+  const LOG = `[phien-am] ${RUBY_ID}:`;
 
   let lookup: Lookup | null = null; // set by enable() once the reading core is loaded
-  let look: Look = {};
+  let look: Look | null = null;
   let style: HTMLStyleElement | null = null;
   let observer: MutationObserver | null = null;
   let running = false;
@@ -82,17 +88,11 @@ export function createRubyRenderer(
   let lookAgain: (() => void) | null = null; // while held: read the scope again, rate limited
 
   function fill(wrapper: HTMLElement, text: string) {
-    const parts = segments(text, annotate, lookup!).map((s) => {
-      if (s.annotation === null) return document.createTextNode(s.text);
-      const ruby = document.createElement('ruby');
-      ruby.setAttribute(MARKER_ATTR, ID);
-      const rt = document.createElement('rt');
-      const attributes = look.rtAttributes?.(s.annotation) ?? { [RT_ATTR]: s.annotation };
-      for (const [name, value] of Object.entries(attributes)) rt.setAttribute(name, value);
-      ruby.append(s.text, rt);
-      return ruby;
-    });
-    wrapper.replaceChildren(...parts);
+    const { annotate, draw, drawPlain } = look!;
+    const parts = annotate ? segments(text, annotate, lookup!) : [{ text, annotation: null }];
+    wrapper.replaceChildren(
+      ...parts.flatMap((s) => (s.annotation ? [draw(s.text, s.annotation)] : (drawPlain?.(s.text) ?? [document.createTextNode(s.text)]))),
+    );
   }
 
   function readPageFont({ parentElement }: Text) {
@@ -102,9 +102,9 @@ export function createRubyRenderer(
   function wrap(node: Text) {
     if (!running || wrapperOf.has(node) || !isEligibleText(node)) return;
     const wrapper = document.createElement('span');
-    wrapper.setAttribute(MARKER_ATTR, ID);
+    wrapper.setAttribute(MARKER_ATTR, RUBY_ID);
     // A CSSOM call, not a style attribute string: a page CSP without 'unsafe-inline' does not block it.
-    if (look.pageFont) {
+    if (look?.pageFont) {
       readPageFont(node); // a no-op, unless the page moved the node since the pass began
       wrapper.style.setProperty(PAGE_FONT_VAR, pageFonts.get(node.parentElement!)!);
     }
@@ -155,7 +155,7 @@ export function createRubyRenderer(
   }
 
   function restoreAll() {
-    document.querySelectorAll<HTMLElement>(`span[${MARKER_ATTR}="${ID}"]`).forEach(restore);
+    document.querySelectorAll<HTMLElement>(`span[${MARKER_ATTR}="${RUBY_ID}"]`).forEach(restore);
   }
 
   // While Alt is held: the text to draw now. In paragraph scope, moving to another paragraph clears the last one.
@@ -191,7 +191,7 @@ export function createRubyRenderer(
           pause: defaultPause,
           cancelled: () => !running || session !== mine || now?.hold.signal.aborted === true,
         };
-        if (look.pageFont) {
+        if (look?.pageFont) {
           // All reads before the first write: a computed style read between two writes makes the browser redo its styles.
           pageFonts = new WeakMap();
           if (now) nodes.forEach(readPageFont); // little text, and no pause between clearing one paragraph and drawing the next
@@ -223,21 +223,23 @@ export function createRubyRenderer(
   }
 
   return {
-    id: ID,
+    id: RUBY_ID,
     prepare: async (settings) => {
-      await Promise.all([warmReading(load), lookFor(settings).load?.()]);
+      const next = lookFor(settings);
+      await Promise.all([next?.annotate && warmReading(load), next?.load?.()]);
     },
     async enable(settings, hold) {
       look = lookFor(settings);
+      if (!look) return;
       // Load the core (and what the look needs) before touching the page: a failed load leaves nothing behind.
-      lookup = (await load()).lookup;
+      if (look.annotate) lookup = (await load()).lookup;
       await look.load?.();
       if (hold?.signal.aborted) return; // Alt was released during the load
       look.attach?.();
       held = hold ? { hold, scope: settings.holdScope, anchor: new Anchor(settings.holdScope, hold) } : null;
       style = document.createElement('style');
-      style.setAttribute(MARKER_ATTR, ID);
-      style.textContent = look.css ? `${CSS}\n${look.css}` : CSS;
+      style.setAttribute(MARKER_ATTR, RUBY_ID);
+      style.textContent = look.css;
       document.documentElement.append(style);
 
       running = true;
@@ -271,8 +273,8 @@ export function createRubyRenderer(
       wrapperOf = new WeakMap();
       style?.remove();
       style = null;
-      look.detach?.();
-      look = {};
+      look?.detach?.();
+      look = null;
     },
   };
 }

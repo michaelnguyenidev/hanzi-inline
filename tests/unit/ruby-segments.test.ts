@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { lookup } from '../../core/reading';
-import { segments as walkerSegments, type Annotate } from '../../core/ruby-renderer';
-import { pinyinOf } from '../../renderers/ruby-pinyin';
-import { rubyHanViet } from '../../renderers/ruby-hanviet';
-import { rubyZhuyin } from '../../renderers/ruby-zhuyin';
+import { segments as walkerSegments } from '../../core/ruby-renderer';
+import { annotateFor, ruby } from '../../renderers/ruby';
+import type { RubySettings } from '../../utils/settings';
 
-// The renderers get `lookup` from the lazily loaded core; in tests it is the core itself.
-const walk = (text: string, annotate: Annotate) => walkerSegments(text, annotate, lookup);
-const segments = (text: string) => walk(text, pinyinOf);
+// The renderer gets `lookup` from the lazily loaded core; in tests it is the core itself.
+const segments = (text: string, options: Pick<RubySettings, 'reading' | 'hanViet'> = { reading: 'pinyin', hanViet: false }) =>
+  walkerSegments(text, annotateFor(options), lookup);
 
-describe('segments (B1)', () => {
-  it('gives each Han character its own pinyin and keeps other runs together', () => {
+describe('segments', () => {
+  it('gives each Han character its own reading and keeps other runs together', () => {
     expect(segments('我看著 TV, 123。')).toEqual([
-      { text: '我', annotation: 'wǒ' },
-      { text: '看', annotation: 'kàn' },
-      { text: '著', annotation: 'zhe' },
+      { text: '我', annotation: { reading: 'wǒ', hanViet: null } },
+      { text: '看', annotation: { reading: 'kàn', hanViet: null } },
+      { text: '著', annotation: { reading: 'zhe', hanViet: null } },
       { text: ' TV, 123。', annotation: null },
     ]);
   });
@@ -25,7 +24,7 @@ describe('segments (B1)', () => {
   });
 
   it('uses the reading core for polyphones (銀行 → háng)', () => {
-    expect(segments('銀行').map((s) => s.annotation)).toEqual(['yín', 'háng']);
+    expect(segments('銀行').map((s) => s.annotation?.reading)).toEqual(['yín', 'háng']);
   });
 
   it('text with no Han is one plain run', () => {
@@ -33,19 +32,28 @@ describe('segments (B1)', () => {
   });
 });
 
-describe('B2 and B3 share the walker and differ only in the annotation function', () => {
-  it('B2 draws zhuyin from the core (看著 → ㄎㄢˋ ˙ㄓㄜ)', () => {
-    expect(walk('看著', (r) => r.zhuyin).map((s) => s.annotation)).toEqual(['ㄎㄢˋ', '˙ㄓㄜ']);
+describe('#15 AC2: every choice of reading, with and without Hán Việt', () => {
+  const [zhuyin, pinyin, hanViet] = [['ㄧㄣˊ', 'ㄏㄤˊ'], ['yín', 'háng'], ['ngân', 'hàng']];
+  it.each([
+    ['zhuyin-side', zhuyin],
+    ['zhuyin-top', zhuyin],
+    ['pinyin', pinyin],
+  ] as const)('%s', (reading, expected) => {
+    expect(segments('銀行', { reading, hanViet: false }).map((s) => s.annotation)).toEqual(expected!.map((r) => ({ reading: r, hanViet: null })));
+    expect(segments('銀行', { reading, hanViet: true }).map((s) => s.annotation)).toEqual(expected!.map((r, i) => ({ reading: r, hanViet: hanViet![i] })));
   });
 
-  it('B3 draws the first Han Viet reading (銀行 → ngân hàng) and leaves a character with none as plain text', () => {
-    const hv = (r: { hanViet: string[] }) => r.hanViet[0] ?? null;
-    expect(walk('銀行', hv).map((s) => s.annotation)).toEqual(['ngân', 'hàng']);
-    expect(walk('a🙂b', hv)).toEqual([{ text: 'a🙂b', annotation: null }]);
+  it('none: Hán Việt alone, or nothing', () => {
+    expect(segments('銀行', { reading: 'none', hanViet: true }).map((s) => s.annotation)).toEqual(hanViet!.map((h) => ({ reading: null, hanViet: h })));
+    expect(segments('銀行', { reading: 'none', hanViet: false })).toEqual([{ text: '銀行', annotation: null }]);
   });
 
-  it('are real renderers with their own ids', () => {
-    expect(rubyZhuyin.id).toBe('ruby-zhuyin');
-    expect(rubyHanViet.id).toBe('ruby-hanviet');
+  it('a character with no Hán Việt (々) gets only its reading, and stays plain when there is no reading either', () => {
+    expect(segments('人々', { reading: 'zhuyin-side', hanViet: true })[1]!.annotation).toMatchObject({ hanViet: null, reading: expect.any(String) });
+    expect(segments('人々', { reading: 'none', hanViet: true })[1]).toEqual({ text: '々', annotation: null });
   });
+});
+
+it('is one renderer, with the id of the method', () => {
+  expect(ruby.id).toBe('ruby');
 });

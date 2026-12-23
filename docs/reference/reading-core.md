@@ -1,6 +1,6 @@
 # Reading core (`core/reading/`)
 
-A pure function for methods B, C, D: `lookup(text)` returns one entry per code point of `text`, in order:
+A pure function for Ruby and Tooltip: `lookup(text)` returns one entry per code point of `text`, in order:
 `{ char, isHan, pinyin, zhuyin, hanViet }`. Non-Han characters (Latin, digits, punctuation) pass through with `pinyin` and
 `zhuyin` set to `null` and `hanViet` empty. Joining the `char` fields gives the input back. It reads no DOM, no storage, and makes no
 network request. Standard: Mainland for the pinyin and the Hán Việt, Taiwan for the zhuyin of traditional text ([ADR 14](../adr/14-taiwan-zhuyin.md)).
@@ -34,7 +34,7 @@ character, so a position can never shift.
 
 `zhuyin-tw-rule.ts` holds the rule, `zhuyin-tw-data.ts` the data, `zhuyin-tw.ts` joins them. For each character:
 
-1. If the text (what one `lookup` call gets: a text node for B, a window around the pointer for D) has any character that only
+1. If the text (what one `lookup` call gets: a text node for Ruby, a window around the pointer for Tooltip) has any character that only
    simplified writing uses (国, 这), all of it keeps the core's zhuyin. A text with none counts as traditional, so 星期 alone is read the Taiwan way on a simplified page too.
 2. 一 and 不 keep the core's reading: the source mixes their tone changes into its phrases.
 3. If any phrase of 2 to 8 characters over the character allows the core's reading, that reading stays, because the core knows the
@@ -66,7 +66,7 @@ Do not change an answer to fit the library. The unit test prints the score and f
 | `opencc-js` tw to cn, then `pinyin-pro` | 42 (84%) |
 | the same plus the rows in `overrides.ts` | 50 |
 
-The table above was measured on the first 41 sentences (50 answers). Sentence 42 (`銀行的行長說：…`, added by B1 for 看著/銀行 on a real page) made `pinyin-pro` answer 行 as `xíng` in 銀行 followed by 行長 in a longer sentence; with the `银行` row all 56 answers are right (55/56 without it).
+The table above was measured on the first 41 sentences (50 answers). Sentence 42 (`銀行的行長說：…`, added by #7 for 看著/銀行 on a real page) made `pinyin-pro` answer 行 as `xíng` in 銀行 followed by 行長 in a longer sentence; with the `银行` row all 56 answers are right (55/56 without it).
 
 The fixture is a floor, not proof of 100% on real pages: the override rows were written to fit it.
 
@@ -77,8 +77,8 @@ Neutral-tone characters are why the pinyin key maps no tone to 5; the spike foun
 ## Size
 
 The core is not in the content script. It is built as its own file, `reading.js` (1,000,681 bytes, 399,728 with `gzip -9`; before the
-Taiwan zhuyin data of #14 it was 581,470 and 269,851), and B1/B2/B3 and D import it through `core/reading-loader.ts` when they are
-turned on; Tắt and A never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
+Taiwan zhuyin data of #14 it was 581,470 and 269,851), and Ruby and Tooltip import it through `core/reading-loader.ts` when they are
+turned on; Tắt, Đổi font, and Ruby with no reading and no Hán Việt never load it. Why and how: [ADR 11](../adr/11-lazy-reading-core.md).
 
 | content script | bytes | gzipped |
 |---|---|---|

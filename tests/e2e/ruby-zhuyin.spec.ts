@@ -1,16 +1,18 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { chooseMethod, expect, lishuFaces, MARKER, storeZhuyinLook, test, ZHUYIN_LOOKS } from './fixtures';
+import type { RubySettings } from '../../utils/settings';
+import { chooseMethod, COMBINATIONS, expect, lishuFaces, MARKER, nameOf, storeSettings, test, usedFonts } from './fixtures';
 
-// B2's own options (#13): zhuyin at the side or on top, page font or clerical script (隸書). Test names carry the AC
-// numbers of #13. What B2 shares with B1 and B3 (copy, restore, long pages) runs for all four looks in ruby.spec.ts.
+// How Ruby looks: zhuyin at the side or on top, clerical script (隸書), and where lines break. Test names carry the AC
+// numbers of #13, or of #15 where they say so. What each combination of options draws, and copy and restore, is in ruby.spec.ts.
 
-const LABEL = 'B2 — Ruby zhuyin';
-const RUBY = `ruby[${MARKER}="ruby-zhuyin"]`;
+const RUBY = `ruby[${MARKER}="ruby"]`;
 const EVIDENCE_DIR = 'evidence';
-const LISHU = { position: 'side', font: 'lishu' } as const;
+const LOOKS: RubySettings[] = COMBINATIONS.filter(({ reading, hanViet }) => reading.startsWith('zhuyin') && !hanViet);
+const SIDE: RubySettings = { reading: 'zhuyin-side', hanViet: false, font: 'page' };
+const LISHU: RubySettings = { ...SIDE, font: 'lishu' };
 
-// Replaces the page's body with paragraphs of our own, before B2 is on.
+// Replaces the page's body with paragraphs of our own, before Ruby is on.
 const setParagraphs = (page: Page, paragraphs: string[], css = '') =>
   page.evaluate(
     ({ paragraphs, css }) => {
@@ -20,8 +22,9 @@ const setParagraphs = (page: Page, paragraphs: string[], css = '') =>
     { paragraphs, css },
   );
 
-async function enableB2(page: Page, popup: Page) {
-  await chooseMethod(popup, LABEL);
+async function enableRuby(page: Page, popup: Page, ruby?: RubySettings) {
+  if (ruby) await storeSettings(popup, { ruby });
+  await chooseMethod(popup, 'Ruby');
   await expect(page.locator(RUBY).first()).toBeAttached();
   await page.bringToFront();
 }
@@ -31,10 +34,10 @@ interface Drawn { char: Box; rt: Box; symbols: Box; tone: Box }
 
 // The boxes of a character and of what is drawn for it. Only the debugger can see where a ::before or ::after is.
 async function boxesOf(page: Page, cdp: CDPSession, char: string): Promise<Drawn> {
-  const rt = page.locator(RUBY, { hasText: char }).first().locator('rt');
+  const rt = page.locator(RUBY, { hasText: char }).first().locator('> rt');
   const { char: charBox, rt: rtBox } = await rt.evaluate((el) => {
     const range = document.createRange();
-    range.selectNodeContents(el.previousSibling!);
+    range.selectNodeContents(document.createTreeWalker(el.parentElement!, NodeFilter.SHOW_TEXT).nextNode()!);
     const box = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
     el.setAttribute('data-probe', '');
     return { char: box(range.getBoundingClientRect()), rt: box(el.getBoundingClientRect()) };
@@ -51,56 +54,16 @@ async function boxesOf(page: Page, cdp: CDPSession, char: string): Promise<Drawn
   return { char: charBox, rt: rtBox, symbols: await pseudo('before'), tone: await pseudo('after') };
 }
 
-// The fonts Chromium really used to draw the first text node of an element, by family name.
-async function usedFonts(cdp: CDPSession, selector: string): Promise<string[]> {
-  await cdp.send('DOM.enable');
-  await cdp.send('CSS.enable');
-  await cdp.send('DOM.getDocument', { depth: 0 });
-  const expression = `[...document.querySelector(${JSON.stringify(selector)}).childNodes].find((n) => n.nodeType === 3)`;
-  const { result } = await cdp.send('Runtime.evaluate', { expression });
-  const { nodeId } = await cdp.send('DOM.requestNode', { objectId: result.objectId! });
-  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
-  return fonts.map((f) => f.familyName);
-}
-
-test('AC1: position and font show in the popup only with B2, start at side and page font, and are kept after a reload', async ({ openTestPage, openPopup }) => {
-  const page = await openTestPage();
-  const popup = await openPopup();
-  const position = popup.getByRole('group', { name: 'Vị trí zhuyin' });
-  const font = popup.getByRole('group', { name: 'Kiểu chữ' });
-  await expect(position).toBeHidden();
-  await expect(font).toBeHidden();
-
-  await enableB2(page, popup);
-  await expect(position.getByRole('radio')).toHaveCount(2);
-  await expect(font.getByRole('radio')).toHaveCount(2);
-  await expect(position.getByLabel('Bên phải')).toBeChecked();
-  await expect(font.getByLabel('Giữ font của trang')).toBeChecked();
-
-  await position.getByLabel('Trên đầu').check();
-  await font.getByLabel('Lệ thư').check();
-  await expect.poll(() => lishuFaces(page)).toBe(1); // the open page follows the popup
-  await expect.poll(() => page.locator(`${RUBY} > rt[data-tone]`).count()).toBe(0);
-  await popup.reload();
-  await expect(position.getByLabel('Trên đầu')).toBeChecked();
-  await expect(font.getByLabel('Lệ thư')).toBeChecked();
-
-  await chooseMethod(popup, 'B1 — Ruby pinyin');
-  await expect(position).toBeHidden();
-  await expect(font).toBeHidden();
-});
-
-for (const look of ZHUYIN_LOOKS) {
-  test(`AC2: 銀, 說, 著, 是 with zhuyin ${look.position}, ${look.font} font`, async ({ openTestPage, openPopup }) => {
+for (const look of LOOKS) {
+  test(`AC2: 銀, 說, 著, 是 with ${nameOf(look)}`, async ({ openTestPage, openPopup }) => {
     const page = await openTestPage();
     const popup = await openPopup();
     // The page's own indent and letter spacing must not move the zhuyin.
     await setParagraphs(page, ['銀行說：我看著他是誰。'], 'font-size: 40px; text-indent: 2em; letter-spacing: 4px');
-    await storeZhuyinLook(popup, look);
-    await enableB2(page, popup);
+    await enableRuby(page, popup, look);
     const cdp = await page.context().newCDPSession(page);
 
-    if (look.position === 'top') {
+    if (look.reading === 'zhuyin-top') {
       const { left, right, bottom } = await page.locator(`${RUBY} > rt`).first().evaluate((el) => el.getBoundingClientRect().toJSON());
       const char = await page.locator(RUBY).first().evaluate((el) => {
         const range = document.createRange();
@@ -133,42 +96,69 @@ for (const look of ZHUYIN_LOOKS) {
   });
 }
 
-test('AC2: at any width, a character stays with its zhuyin and no line starts with punctuation', async ({ openTestPage, openPopup }) => {
-  const page = await openTestPage();
-  const popup = await openPopup();
-  await setParagraphs(page, ['銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」他還是很快樂；一直為人民服務！好嗎？對、好。'], 'font-size: 20px');
-  await enableB2(page, popup);
-  for (let width = 120; width <= 420; width += 12) {
-    const bad = await page.evaluate(
-      ({ width, ruby }) => {
+// Everything Ruby can draw, at many widths. 床窗莊狀 and 長說 have the widest Hán Việt; an indent must not repeat in the boxes.
+const LINES = '銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」他還是很快樂；一直為人民服務！床窗莊狀，長說好嗎？對、好。';
+for (const ruby of COMBINATIONS.filter(({ reading, hanViet }) => reading !== 'none' || hanViet)) {
+  for (const size of ruby.reading === 'zhuyin-side' ? [14, 20] : [20]) {
+    test(`AC2, #15 AC9: [${nameOf(ruby)}] at any width, ${size} px: no overflow, no line starts with punctuation, no character parts from its zhuyin, no Hán Việt touches the next`, async ({ openTestPage, openPopup }) => {
+      const page = await openTestPage();
+      const popup = await openPopup();
+      await setParagraphs(page, [LINES], `font-size: ${size}px; text-indent: 2em`);
+      await enableRuby(page, popup, ruby);
+      const { bad, seen } = await page.evaluate((selector) => {
         const p = document.querySelector('p')!;
-        p.style.width = `${width}px`;
-        const left = p.getBoundingClientRect().left;
-        const out: string[] = [];
-        for (const el of p.querySelectorAll(ruby)) {
-          const range = document.createRange();
-          range.selectNodeContents(el.firstChild!);
-          const char = range.getBoundingClientRect();
-          const rt = el.querySelector('rt')!.getBoundingClientRect();
-          if (rt.left < char.right - 0.5 || rt.top >= char.bottom) out.push(`${el.textContent} parted`);
-        }
-        const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          for (let i = 0; i < n.nodeValue!.length; i++) {
-            if (!'，。：；！？、」'.includes(n.nodeValue![i]!)) continue;
-            const range = document.createRange();
-            range.setStart(n, i);
-            range.setEnd(n, i + 1);
-            if (range.getBoundingClientRect().left <= left + 1) out.push(`line starts with ${n.nodeValue![i]}`);
+        const bad: string[] = [];
+        const seen = { lines: new Set<number>(), sideBySide: 0, zhuyin: 0 };
+        const range = document.createRange();
+        const annotated = [...p.querySelectorAll(selector)].map((el) => ({
+          text: document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!,
+          zhuyin: el.querySelector(':scope > rt[data-tone]'),
+          hanViet: el.querySelector('rt[data-hv]'),
+        }));
+        for (let width = 120; width <= 640; width += 8) {
+          p.style.width = `${width}px`;
+          const box = p.getBoundingClientRect();
+          seen.lines.add(box.height);
+          if (p.scrollWidth > width) bad.push(`${width}: overflow to ${p.scrollWidth}`);
+          let before: { right: number; top: number } | null = null;
+          for (const { text, zhuyin, hanViet } of annotated) {
+            range.selectNodeContents(text);
+            const char = range.getBoundingClientRect();
+            if (zhuyin) {
+              const rt = zhuyin.getBoundingClientRect();
+              seen.zhuyin++;
+              if (rt.left < char.right - 0.5 || rt.top >= char.bottom) bad.push(`${width}: ${text.nodeValue} parted`);
+            }
+            if (!hanViet) continue;
+            // The syllable itself: the box without the room kept free on its two sides.
+            const rt = hanViet.getBoundingClientRect();
+            const { paddingLeft, paddingRight } = getComputedStyle(hanViet);
+            const left = rt.left + parseFloat(paddingLeft);
+            if (before && Math.abs(before.top - rt.top) < 2) {
+              seen.sideBySide++;
+              if (left < before.right + 0.5) bad.push(`${width}: Hán Việt of ${text.nodeValue} touches the one before`);
+            }
+            before = { right: rt.right - parseFloat(paddingRight), top: rt.top };
+          }
+          const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            for (let i = 0; i < n.nodeValue!.length; i++) {
+              if (!'，。：；！？、」'.includes(n.nodeValue![i]!)) continue;
+              range.setStart(n, i);
+              range.setEnd(n, i + 1);
+              if (range.getBoundingClientRect().left <= box.left + 1) bad.push(`${width}: line starts with ${n.nodeValue![i]}`);
+            }
           }
         }
-        return out;
-      },
-      { width, ruby: RUBY },
-    );
-    expect(bad, `paragraph ${width}px wide`).toEqual([]);
+        return { bad, seen: { ...seen, lines: seen.lines.size } };
+      }, RUBY);
+      expect(bad).toEqual([]);
+      expect(seen.lines).toBeGreaterThan(4); // the text really wrapped in different ways
+      expect(seen.zhuyin > 0).toBe(ruby.reading === 'zhuyin-side');
+      expect(seen.sideBySide > 0).toBe(ruby.hanViet);
+    });
   }
-});
+}
 
 test('AC3: clerical script draws the annotated characters it has; other characters, Latin, zhuyin and the rest of the page keep the page font', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
@@ -177,8 +167,7 @@ test('AC3: clerical script draws the annotated characters it has; other characte
   const cdp = await page.context().newCDPSession(page);
   const pageFont = { han: await usedFonts(cdp, 'p:nth-of-type(1)'), simplified: await usedFonts(cdp, 'p:nth-of-type(2)'), latin: await usedFonts(cdp, 'p:nth-of-type(3)') };
 
-  await storeZhuyinLook(popup, LISHU);
-  await enableB2(page, popup);
+  await enableRuby(page, popup, LISHU);
   await expect(page.locator(RUBY)).toHaveCount(3);
   expect(pageFont.han.join()).not.toContain('MOE');
   expect((await usedFonts(cdp, `p:nth-of-type(1) ${RUBY}`)).join()).toMatch(/MOE-Li|教育部隸書/);
@@ -192,11 +181,11 @@ test('AC3: clerical script draws the annotated characters it has; other characte
 test('AC5: going back to the page font removes the clerical face and leaves no trace of it', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
-  await storeZhuyinLook(popup, LISHU);
-  await popup.reload(); // the popup reads the stored look when it opens
-  await enableB2(page, popup);
+  await storeSettings(popup, { ruby: LISHU });
+  await popup.reload(); // the popup reads the stored options when it opens
+  await enableRuby(page, popup);
   expect(await lishuFaces(page)).toBe(1);
-  await popup.getByLabel('Giữ font của trang').check();
+  await popup.getByLabel('Font của trang').check();
   await expect.poll(() => lishuFaces(page)).toBe(0);
   await expect(page.locator(RUBY).first()).toBeAttached();
   expect(await page.locator(`span[${MARKER}][style]`).count()).toBe(0);
@@ -206,15 +195,16 @@ test('AC6: the font file is read only for clerical script, and only from the pac
   const page = await openTestPage();
   const popup = await openPopup();
   const ttf = () => requests.filter((url) => url.includes('TW-MOE-Li'));
-  await enableB2(page, popup);
-  await popup.getByLabel('Trên đầu').check();
+  await enableRuby(page, popup);
+  await popup.getByLabel('Zhuyin trên đầu').check();
   await expect.poll(() => page.locator(`${RUBY} > rt[data-tone]`).count()).toBe(0);
   await expect(page.locator(RUBY).first()).toBeAttached();
-  for (const label of ['B1 — Ruby pinyin', 'B3 — Ruby Hán Việt']) await chooseMethod(popup, label);
-  await expect(page.locator(`ruby[${MARKER}="ruby-hanviet"]`).first()).toBeAttached();
+  await popup.getByLabel('Pinyin').first().check();
+  await popup.getByLabel('Hán Việt (dưới chữ)').check();
+  await popup.getByLabel('Không').check();
+  await expect.poll(() => page.locator(`${RUBY} > rt[data-hv]`).count()).toBeGreaterThan(40);
   expect(ttf()).toEqual([]);
 
-  await chooseMethod(popup, LABEL);
   await popup.getByLabel('Lệ thư').check();
   await expect.poll(() => lishuFaces(page)).toBe(1);
   expect(ttf().length).toBeGreaterThan(0);
@@ -223,21 +213,21 @@ test('AC6: the font file is read only for clerical script, and only from the pac
 });
 
 for (const policy of ['font-src', 'default-src']) {
-  test(`AC9: strict CSP (${policy}): zhuyin at the side and clerical script both work, and Tắt is clean`, async ({ openTestPage, openPopup }) => {
+  test(`AC9: strict CSP (${policy}): zhuyin at the side, Hán Việt below and clerical script all work, and Tắt is clean`, async ({ openTestPage, openPopup }) => {
     const page = await openTestPage(`/csp.html?policy=${policy}`);
     const popup = await openPopup();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
     const html = await page.evaluate(() => document.body.innerHTML);
-    await storeZhuyinLook(popup, LISHU);
-    await enableB2(page, popup);
+    await enableRuby(page, popup, { ...LISHU, hanViet: true });
 
     const cdp = await page.context().newCDPSession(page);
     const b = await boxesOf(page, cdp, '銀');
     expect(b.rt.left).toBeGreaterThanOrEqual(b.char.right - 0.5);
     expect(b.tone.left).toBeGreaterThanOrEqual(b.symbols.right - 0.5);
-    expect((await usedFonts(cdp, RUBY)).join()).toMatch(/MOE-Li|教育部隸書/);
+    expect(await page.locator(RUBY, { hasText: '銀' }).first().locator('rt[data-hv]').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"ngân"');
+    expect((await usedFonts(cdp, `ruby[${MARKER}="ruby-hv"]`)).join()).toMatch(/MOE-Li|教育部隸書/);
     expect(await page.locator(`span[${MARKER}]`).first().evaluate((el) => (el as HTMLElement).style.getPropertyValue('--phien-am-font'))).not.toBe('');
     expect(errors).toEqual([]);
 
@@ -251,24 +241,23 @@ test('AC9: when the font URL is refused, the bytes are read in the content scrip
   await context.route(/TW-MOE-Li\.ttf$/, (route) => (route.request().resourceType() === 'font' ? route.abort() : route.continue()));
   const page = await openTestPage();
   const popup = await openPopup();
-  await storeZhuyinLook(popup, LISHU);
-  await enableB2(page, popup);
+  await enableRuby(page, popup, LISHU);
   const cdp = await page.context().newCDPSession(page);
   expect((await usedFonts(cdp, RUBY)).join()).toMatch(/MOE-Li|教育部隸書/);
   await chooseMethod(popup, 'Tắt');
   await expect.poll(() => lishuFaces(page)).toBe(0);
 });
 
-// "Hold Alt" mode (#12) with B2's looks: everything it needs is loaded ahead, and nothing of it is on the page between presses.
-for (const look of ZHUYIN_LOOKS) {
-  test(`hold Alt, zhuyin ${look.position}, ${look.font} font: each press shows it, each release leaves the page as it was`, async ({ openTestPage, openPopup, requests }) => {
+// "Hold Alt" mode (#12) with Ruby's looks: everything it needs is loaded ahead, and nothing of it is on the page between presses.
+for (const look of LOOKS) {
+  test(`hold Alt, ${nameOf(look)}: each press shows it, each release leaves the page as it was`, async ({ openTestPage, openPopup, requests }) => {
     const page = await openTestPage('/long.html');
     const popup = await openPopup();
     const html = await page.evaluate(() => document.body.innerHTML);
     const ttf = () => requests.filter((url) => url.includes('TW-MOE-Li')).length;
-    await storeZhuyinLook(popup, look);
+    await storeSettings(popup, { ruby: look });
     await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
-    await chooseMethod(popup, LABEL);
+    await chooseMethod(popup, 'Ruby');
     if (look.font === 'lishu') await expect.poll(ttf).toBe(1); // before any press
     await page.bringToFront();
     await page.waitForTimeout(600); // the core and the font finish loading
@@ -278,7 +267,7 @@ for (const look of ZHUYIN_LOOKS) {
       await page.keyboard.down('Alt');
       await expect.poll(() => page.locator(RUBY).count()).toBeGreaterThan(20);
       expect(await lishuFaces(page)).toBe(look.font === 'lishu' ? 1 : 0);
-      expect(await page.locator(`${RUBY} > rt[data-tone]`).count() > 0).toBe(look.position === 'side');
+      expect(await page.locator(`${RUBY} > rt[data-tone]`).count() > 0).toBe(look.reading === 'zhuyin-side');
       await page.keyboard.up('Alt');
       await expect.poll(() => page.evaluate(() => document.body.innerHTML)).toBe(html);
       await expect.poll(() => lishuFaces(page)).toBe(0);
@@ -296,9 +285,9 @@ test('hold Alt: released while the clerical font is still loading, nothing is pu
   });
   const page = await openTestPage();
   const popup = await openPopup();
-  await storeZhuyinLook(popup, LISHU);
+  await storeSettings(popup, { ruby: LISHU });
   await popup.getByLabel('Chỉ hiện khi giữ Alt').check();
-  await chooseMethod(popup, LABEL);
+  await chooseMethod(popup, 'Ruby');
   await page.bringToFront();
   await page.waitForTimeout(600);
   await page.keyboard.down('Alt');
@@ -315,17 +304,18 @@ test('hold Alt: released while the clerical font is still loading, nothing is pu
   await page.keyboard.up('Alt');
 });
 
-test('evidence: screenshots of the four looks and of the popup', async ({ openTestPage, openPopup }) => {
+test('evidence: screenshots of every combination that draws something', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
   const popup = await openPopup();
   mkdirSync(EVIDENCE_DIR, { recursive: true });
-  for (const look of ZHUYIN_LOOKS) {
+  for (const ruby of COMBINATIONS.filter((c) => c.reading !== 'none' || c.hanViet || c.font !== 'page')) {
     await chooseMethod(popup, 'Tắt');
-    await expect.poll(() => page.locator(RUBY).count()).toBe(0);
-    await storeZhuyinLook(popup, look);
-    await enableB2(page, popup);
-    await page.screenshot({ path: `${EVIDENCE_DIR}/zhuyin-${look.position}-${look.font}.png`, fullPage: true });
+    await expect.poll(() => page.locator(`[${MARKER}]`).count()).toBe(0);
+    await storeSettings(popup, { ruby });
+    await chooseMethod(popup, 'Ruby');
+    await expect.poll(() => page.locator(`body [${MARKER}]`).count()).toBeGreaterThan(3);
+    await page.bringToFront();
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${EVIDENCE_DIR}/ruby-${ruby.reading}${ruby.hanViet ? '-hanviet' : ''}-${ruby.font}.png`, fullPage: true });
   }
-  await popup.reload();
-  await popup.screenshot({ path: `${EVIDENCE_DIR}/popup-b2.png`, fullPage: true });
 });
