@@ -28,3 +28,10 @@ an `.mjs` file.
 - `ci.yml` does not build any more: it only calls the handbook's workflow, which has no place for a cache step. `extension-checks.yml` builds, on every branch.
 - `pnpm compile` and `pnpm test` must pass without `.cache/fonts/`: nothing may read it when `wxt.config.ts` is loaded.
 - A page can read the font files and lists of the extension, as it could before for the first font (see ADR 11).
+
+## Since #22
+
+The list was cut to the fonts the owner chose, and no font is downloaded any more. One of the five, Taiwan Pinyin Kai, stayed: its source
+repository was gone, so its release file and license are now in `assets/fonts/taiwan-pinyin-kai/` (about 6 MB in git), and a clean clone builds
+without fetching a font. One list and one `chunks.json` per font stay as decided. The build can still download a source with an https address;
+CI no longer caches `.cache/fonts/`.

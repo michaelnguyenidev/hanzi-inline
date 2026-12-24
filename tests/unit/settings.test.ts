@@ -189,6 +189,28 @@ describe('#16: the fonts', () => {
   });
 });
 
+// Ids that were stored while these fonts were offered. Each is an old value that `normalize` must still read.
+describe('#22: settings that name a dropped font', () => {
+  const kept = { method: 'font', tooltip: { pinyin: false, zhuyin: true, hanViet: false }, holdAlt: true, holdScope: 'paragraph' };
+  const ruby = { reading: 'pinyin', hanViet: true };
+
+  it.each(['iansui', 'uoqmunthenkhung', 'chocolate-classical-sans', 'wdxl-lubrifont-tc', 'lxgw-marker-gothic', 'cactus-classical-serif', 'chiron-goround-tc', 'line-seed-tw', 'genkigothic2-tw', 'gensekigothic2-tw', 'ibm-plex-sans-tc', 'chiron-hei-hk'])(
+    'Ruby in %s goes back to the page font, and nothing else changes',
+    (font) => {
+      const stored = { ...kept, ruby: { ...ruby, font }, fontMethod: { family: familyB } };
+      expect(normalize(stored)).toEqual({ ...stored, ruby: { ...ruby, font: 'page' } });
+    },
+  );
+
+  it.each(['bpmf-iansui', 'carter-zhpy-sans', 'mengshen-serif', 'mengshen-sans', 'mengshen-handwritten'])(
+    'Đổi font in %s goes back to its default, and nothing else changes',
+    (family) => {
+      const stored = { ...kept, ruby: { ...ruby, font: rubyFont }, fontMethod: { family } };
+      expect(normalize(stored)).toEqual({ ...stored, fontMethod: { family: familyA } });
+    },
+  );
+});
+
 it('AC4: Ruby shows nothing only with no reading, no Hán Việt and the page font', () => {
   const none = { reading: 'none', hanViet: false, font: 'page' } as const;
   expect(rubyShowsSomething(none)).toBe(false);

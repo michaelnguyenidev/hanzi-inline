@@ -1,8 +1,10 @@
-Carter ZHPY Sans (CarterZHPYSans), by Carter Feldman: https://github.com/cf/pinyin-font-prebuilt
+Copyright 2026 The Taiwan Pinyin Kai Project Authors (https://github.com/FW1201/tw-pinyin-font)
+Copyright 2022-2026 The LXGW WenKai Project Authors (https://github.com/lxgw/LxgwWenkaiTC)
 
-The author's README says of the fonts in that repository: "All the fonts in this repo are derivatives of the Noto fonts found
-at https://github.com/googlefonts/noto-cjk, and are licensed under the SIL Open Font License 1.1."
-The repository holds no copy of that license, so its text is given here.
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://openfontlicense.org
+
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
@@ -17,7 +19,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
+fonts, including any derivative works, can be bundled, embedded, 
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
