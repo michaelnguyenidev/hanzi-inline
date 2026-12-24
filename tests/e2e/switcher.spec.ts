@@ -21,7 +21,7 @@ const parts = (popup: Page) => ({
   tooltip: popup.getByRole('group', { name: 'Tùy chọn Tooltip' }),
   hold: popup.getByLabel('Chỉ hiện khi giữ Alt'),
   scope: popup.getByLabel('Phạm vi khi giữ Alt'),
-  status: popup.getByRole('status'),
+  status: popup.locator('#ruby-status'),
 });
 
 test('#15 AC1: the popup offers Tắt, Đổi font, Ruby and Tooltip, and shows only the options of the chosen one', async ({ openPopup }) => {
@@ -41,7 +41,7 @@ test('#15 AC1: the popup offers Tắt, Đổi font, Ruby and Tooltip, and shows 
     // Nothing of the old popup is left: every control on screen is one of these.
     const names = await popup.locator('input:visible, select:visible').evaluateAll((all) => [...new Set(all.map((el) => (el as HTMLInputElement).name))]);
     const own = { ruby: ['rubyReading', 'rubyHanViet', 'rubyFont'], tooltip: ['tooltipRow'], font: ['fontFamily'] };
-    expect(names).toEqual(['method', ...(shown ? own[shown] : []), 'holdAlt']);
+    expect(names).toEqual(['method', ...(shown ? own[shown] : []), 'holdAlt', 'pageZoom']);
   }
 });
 

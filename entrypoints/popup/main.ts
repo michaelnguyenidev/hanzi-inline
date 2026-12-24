@@ -12,6 +12,7 @@ import {
   type Choice,
   type SettingsPatch,
 } from '../../utils/settings';
+import { initZoom } from './zoom';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
@@ -101,3 +102,5 @@ async function init() {
 }
 
 void init();
+// On its own: the page's zoom is not a setting and does not wait for them.
+void initZoom(find('select[name="pageZoom"]'), find('#zoom-status'));

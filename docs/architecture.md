@@ -27,7 +27,8 @@
 | `entrypoints/reading.ts`, `core/reading-loader.ts` | the reading core built as its own web-accessible file `reading.js`, and the loader Ruby and Tooltip call in `enable()` (and `prepare()`); the content script does not bundle the core ([ADR 11](adr/11-lazy-reading-core.md)) |
 | `wxt.config.ts` | the manifest, and the fonts of the list put in the package: files, license and `chunks.json` in `fonts/<id>/` |
 | `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change; connects the Alt key to the controller |
-| `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings, nothing else; it shows only the options of the chosen method |
+| `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings and, in `zoom.ts`, zooms the tab; of the method options it shows only those of the chosen method |
+| `entrypoints/popup/zoom.ts` | "Cỡ trang": Chrome's zoom of the active tab (`tabs.getZoom` / `setZoom`, no permission needed); see [Page zoom](#page-zoom) |
 | `test-pages/basic.html` | page with hard cases (polyphones, inputs, editable areas, code, dynamic content) for tests and by-hand checks |
 | `test-pages/tooltip.html` | page for Tooltip: hostile page CSS, form fields, code, a tall body to scroll |
 | `test-pages/hold-alt.html` | paragraphs of several lines, on the page and in a scrolling area, and form fields, for "hold Alt" mode |
@@ -46,6 +47,17 @@ with no messaging. Any settings change, even of one option, is a full disable th
 With `settings.holdAlt` on, step 3 ends with `prepare()` instead of `enable()`: the page stays untouched until Alt is held
 ([reference/hold-mode.md](reference/hold-mode.md)).
 
+## Page zoom
+
+"Cỡ trang" (100, 125, 150, 200, 250%) is not a setting of the extension and is outside the data flow above. The popup
+reads and sets Chrome's own zoom of the tab it was opened on, so the whole page grows, annotations included, under every
+method and with the method off. Chrome remembers the level for the site, so other tabs of the same site follow. Nothing
+is stored, and the content script and the renderers know nothing about it.
+
+- Opening the popup only reads the level. A level outside the five (110% after Ctrl +) is shown as one more option.
+- On a page Chrome does not let an extension zoom (`chrome://` pages), the choice goes back and the popup says so.
+- Not done on purpose: `text-size-adjust` has no effect in desktop Chromium, and CSS `zoom` pushes a `100vw` bar off the screen (measured for #23).
+
 ## Rules the code relies on
 
 - A stored method id with no renderer (a removed method) is read as `off` (`normalize`, and `Controller` for a map without it).
@@ -61,6 +73,6 @@ With `settings.holdAlt` on, step 3 ends with `prepare()` instead of `enable()`: 
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The popup and switching
   are in `switcher.spec.ts`, Đổi font in `font.spec.ts`, every font of the list in `fonts.spec.ts`, Ruby in `ruby.spec.ts` (drawing, copy and restore for sixteen combinations, the whole suite for four),
   its layout, line breaks and clerical script in `ruby-zhuyin.spec.ts`, the tooltip tests in `tooltip.spec.ts`, "hold Alt" mode for every method in
-  `hold.spec.ts`; all but `ruby.spec.ts` save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
+  `hold.spec.ts`, "Cỡ trang" in `zoom.spec.ts`; all but `ruby.spec.ts` save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
 - `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the packaged fonts against `fonts/registry.ts` (files, licenses, hashes, a row in `THIRD_PARTY_NOTICES.md`), and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.
