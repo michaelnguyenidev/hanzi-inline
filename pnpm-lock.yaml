@@ -195,43 +195,10 @@ importers:
       '@fontsource/bpmf-huninn':
         specifier: 5.3.2
         version: 5.3.2
-      '@fontsource/bpmf-iansui':
-        specifier: 5.3.2
-        version: 5.3.2
       '@fontsource/bpmf-zihi-kai-std':
         specifier: 5.3.2
         version: 5.3.2
-      '@fontsource/cactus-classical-serif':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/chiron-goround-tc':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/chiron-hei-hk':
-        specifier: 5.3.3
-        version: 5.3.3
-      '@fontsource/chocolate-classical-sans':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/genkigothic2-tw':
-        specifier: 5.2.1
-        version: 5.2.1
-      '@fontsource/gensekigothic2-tw':
-        specifier: 5.2.1
-        version: 5.2.1
       '@fontsource/huninn':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/iansui':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/ibm-plex-sans-tc':
-        specifier: 5.2.1
-        version: 5.2.1
-      '@fontsource/line-seed-tw':
-        specifier: 5.2.1
-        version: 5.2.1
-      '@fontsource/lxgw-marker-gothic':
         specifier: 5.3.2
         version: 5.3.2
       '@fontsource/lxgw-wenkai-tc':
@@ -241,12 +208,6 @@ importers:
         specifier: 5.3.2
         version: 5.3.2
       '@fontsource/noto-serif-tc':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/uoqmunthenkhung':
-        specifier: 5.3.2
-        version: 5.3.2
-      '@fontsource/wdxl-lubrifont-tc':
         specifier: 5.3.2
         version: 5.3.2
       '@playwright/test':
@@ -303,44 +264,11 @@ packages:
   '@fontsource/bpmf-huninn@5.3.2':
     resolution: {integrity: sha512-N1KClzlLG587yqhQ3lz5enfnpbA1o3KKoTERddof8zKDbzvXOLoM8KxWESmOSrB1B8VH5kkt/WoPoBZCDrR2dQ==}
 
-  '@fontsource/bpmf-iansui@5.3.2':
-    resolution: {integrity: sha512-GAy92UiqIMPG6pgGWfFngBwB5kufaf7/IM6hdXf5h8TdZopm/QemKc38GQWHwQBw+W7UGQNILI5Z0aSlEW5O3A==}
-
   '@fontsource/bpmf-zihi-kai-std@5.3.2':
     resolution: {integrity: sha512-tyUQrv2qyifr5EOpBG/fkE9NJcd5LGFWJLk+1WvRzlLCfwCgT8bY2tztn8FEFSNRPkdcVGYYL38exSmPZ43Uzw==}
 
-  '@fontsource/cactus-classical-serif@5.3.2':
-    resolution: {integrity: sha512-LTiipd8UwaznutositN4fLWKBOEObC0cstPv3ell29JNuF+BXskcADZKJqYMttw1E4ZfNZLkSJoLF7QsvW4ncg==}
-
-  '@fontsource/chiron-goround-tc@5.3.2':
-    resolution: {integrity: sha512-fjeRR5XcHeedFBkeOEWM889C0mKumbHMXrQigdJbjc/uUClE/r4q3QBXUq+1EgNOfVcHmogteZ1A2blZSx1q6Q==}
-
-  '@fontsource/chiron-hei-hk@5.3.3':
-    resolution: {integrity: sha512-8EdVPv0dn36d2410mfF30QBl31hpWivswPeZ8eVuHzjIkCokI9/4ysV0PNxOxv4v/36Pe5o6XL+4nP7rgKHV4A==}
-
-  '@fontsource/chocolate-classical-sans@5.3.2':
-    resolution: {integrity: sha512-2IeXVBWlZdkSENURMBGygevw+MPXR9zOSnG+wzO28eM6jJc7KfY04K5DDBVY/hHp/x7ymHOybRQRj1r0KDA7yw==}
-
-  '@fontsource/genkigothic2-tw@5.2.1':
-    resolution: {integrity: sha512-TlXFD0Jt2XQehPElQYwZNBdEI/yPj4BzcqgkhHfMfUFU/rjAWmZsDKCoxLArS5jE7SVs74kqzMc/vMBCgO+myQ==}
-
-  '@fontsource/gensekigothic2-tw@5.2.1':
-    resolution: {integrity: sha512-dtW2y74Xo2ZHPwLwfE+jWPH9y5rtcV6c5gA/kO6PKv8fnXDBys6ErX9p7o9OzI5SWmMvUkMLbdjDUua+Dq4trg==}
-
   '@fontsource/huninn@5.3.2':
     resolution: {integrity: sha512-kC7XjE2sDfqI7CIMogwK/7FE0rfnji3zlluce3qBU5VQ+cYL09cgeux9ECCzeWFNKDyMB/+DXthNzHpPEdSEvQ==}
-
-  '@fontsource/iansui@5.3.2':
-    resolution: {integrity: sha512-H/XGePOnPE4Xu29xvu3WP3uca4JVNqWn1ODhzAKWI4KsR5LNpfyyJ5fAyaHyuLJX8meE2dpJ4RrxxAxvm9nUZg==}
-
-  '@fontsource/ibm-plex-sans-tc@5.2.1':
-    resolution: {integrity: sha512-+BJDFVKy0TTM/UEAorP0pnc4nXfnTXVFOCNwmZfJSGyPgAQDiCReV7CtvujdVlD9XxtNBHb5n7sqMc7w4kp2FQ==}
-
-  '@fontsource/line-seed-tw@5.2.1':
-    resolution: {integrity: sha512-fAPDNnA2E2czb/avWrwejWSYyeAQBlkq4CBH3tlJcTDzbLmbmlL34FyULGSSakU2sdRwMuSO5eVcCf1p2Npc9Q==}
-
-  '@fontsource/lxgw-marker-gothic@5.3.2':
-    resolution: {integrity: sha512-06cLRmXnd3VQmqcG9Vr9cXok2RNOr0hRKQUvISmxRqXrn4R+Xiu1RAjxqfcC/CJOQsyg6eq27iGx9HPQsDrqnQ==}
 
   '@fontsource/lxgw-wenkai-tc@5.3.2':
     resolution: {integrity: sha512-pw2+iCz07MZ2cTu3PCxu9JsQEePlSYbggf4VG7akZHfu/SW9ohWnym+mqFrVqHgfXxs5hxZ4OBOIRNtK4WLZjQ==}
@@ -350,12 +278,6 @@ packages:
 
   '@fontsource/noto-serif-tc@5.3.2':
     resolution: {integrity: sha512-8YM3rl6GbD4hh3XDGJvRND1Crq4u+lg6osOVN0hdLjDs8a30d7jpRAdiKbD0vHEVEtiPU5T2bL70oCazCDRCCw==}
-
-  '@fontsource/uoqmunthenkhung@5.3.2':
-    resolution: {integrity: sha512-AZgaSc/NIe4ylC1kFKKmymS2RTh/9LQ79hUwOQVSmj8gkLhg6R9p+gN3hjqLSNGG0O1MOzWqPFWJQA9WmGt1iQ==}
-
-  '@fontsource/wdxl-lubrifont-tc@5.3.2':
-    resolution: {integrity: sha512-UhYnZZPNC/DyXxmpt15Q1eakE3RFl1a840hktsMcx2Gzefm+W/58yhJ3EVjJNOk4UMMPTVu5HkMOzVtpMkhjiw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1352,41 +1274,15 @@ snapshots:
 
   '@fontsource/bpmf-huninn@5.3.2': {}
 
-  '@fontsource/bpmf-iansui@5.3.2': {}
-
   '@fontsource/bpmf-zihi-kai-std@5.3.2': {}
 
-  '@fontsource/cactus-classical-serif@5.3.2': {}
-
-  '@fontsource/chiron-goround-tc@5.3.2': {}
-
-  '@fontsource/chiron-hei-hk@5.3.3': {}
-
-  '@fontsource/chocolate-classical-sans@5.3.2': {}
-
-  '@fontsource/genkigothic2-tw@5.2.1': {}
-
-  '@fontsource/gensekigothic2-tw@5.2.1': {}
-
   '@fontsource/huninn@5.3.2': {}
-
-  '@fontsource/iansui@5.3.2': {}
-
-  '@fontsource/ibm-plex-sans-tc@5.2.1': {}
-
-  '@fontsource/line-seed-tw@5.2.1': {}
-
-  '@fontsource/lxgw-marker-gothic@5.3.2': {}
 
   '@fontsource/lxgw-wenkai-tc@5.3.2': {}
 
   '@fontsource/noto-sans-tc@5.3.2': {}
 
   '@fontsource/noto-serif-tc@5.3.2': {}
-
-  '@fontsource/uoqmunthenkhung@5.3.2': {}
-
-  '@fontsource/wdxl-lubrifont-tc@5.3.2': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

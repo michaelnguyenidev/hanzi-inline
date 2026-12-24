@@ -22,7 +22,7 @@ export function localPath(file: SourceFile): string {
 
 /**
  * The faces of a Fontsource stylesheet that hold Chinese: the numbered chunks when there are any, else the one file. The
- * small Latin, Cyrillic… files are left out. A package can have both (Chiron Hei HK): the one file then repeats the chunks.
+ * small Latin, Cyrillic… files are left out. A package can have both: the one file then repeats the chunks.
  */
 export function chineseFaces(css: string, name: string): FontChunk[] {
   const faces = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].flatMap(([, body]) => {

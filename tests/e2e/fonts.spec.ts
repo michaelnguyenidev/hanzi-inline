@@ -132,7 +132,7 @@ for (const c of CASES) {
     await chooseMethod(popup, label);
     await page.bringToFront();
     await expect.poll(() => fontRequests(requests).filter((url) => !url.endsWith('.json')).length).toBeGreaterThan(0);
-    await page.waitForTimeout(1500); // up to 20 MB
+    await page.waitForTimeout(1500); // several MB
     const ahead = fontRequests(requests).length;
     expect(await markerIds(page)).toEqual([]);
     expect(await ownFaces(page)).toEqual([]);

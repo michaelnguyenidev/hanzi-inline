@@ -61,18 +61,16 @@ Headless Chromium, 1280×720, `tests/e2e/hold.spec.ts`; the numbers move with ma
 For Đổi font and for Ruby with a chosen font most of the time is one layout of the whole page: registering a `FontFace` makes Chromium lay out all text again. That is
 why they can go over the bound when the machine is busy, and why the AC10 test of Đổi font has failed there; read the CI run before looking for a bug.
 
-The other fonts were compared once with these (#16), in turns on a machine under heavy load, three runs of three presses each. Every one of them had presses over the 300 ms bound there,
-the fonts measured above too: LXGW WenKai TC, in many files, took 349–752 ms against 393–659 ms for clerical script; Mengshen Sans and Taiwan Pinyin Kai,
-in one file, took 287–704 ms and 242–631 ms against 291–478 ms for Bpmf Huninn.
+Other fonts were compared once with these (#16), in turns on a machine under heavy load, three runs of three presses each. Every one of them had presses over the 300 ms bound there,
+the fonts measured above too: LXGW WenKai TC, in many files, took 349–752 ms against 393–659 ms for clerical script; Taiwan Pinyin Kai,
+in one file, took 242–631 ms against 291–478 ms for Bpmf Huninn.
 
 ## Limits
 
 - Lines wrap differently with readings, so the far end of the kept line can move to the line before or after.
-  Mengshen Sans has narrower punctuation than most page fonts, so a paragraph can have fewer lines while Alt is held.
-  After scrolling with Alt held, the line being read was then 21 px off on release in the test page, one line of it, every time.
 - A page too short to scroll, or a line in a `position: fixed` box that does not scroll, cannot be corrected: it moves.
 - Đổi font marks elements, not text. In paragraph scope, an article written as bare text with `<br><br>` in one block changes
   font as a whole. Text the page adds while Alt is held gets the font at the next scroll or pointer move.
 - With the switch on, `reading.js` is loaded in every open page for Ruby and Tooltip, not only when Alt is pressed. The chosen font of Đổi font or Ruby is
-  loaded ahead in every open page with Chinese text too: up to 21 MB (Mengshen Sans) for a font in one file. A press before that is done shows the font only when it is loaded.
+  loaded ahead in every open page with Chinese text too: about 6 MB (Taiwan Pinyin Kai) for the largest font in one file. A press before that is done shows the font only when it is loaded.
 - Iframes and shadow roots are not touched, and while the focus is in an iframe, the popup or the address bar the page gets no key.

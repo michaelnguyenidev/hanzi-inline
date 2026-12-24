@@ -7,8 +7,8 @@ font decides the reading: zhuyin or pinyin, never Hán Việt. The options of Ru
 
 | Group | Fonts |
 |---|---|
-| Zhuyin | Bpmf Huninn (the default), Bpmf Iansui, Bpmf Zihi Kai |
-| Pinyin | Taiwan Pinyin Kai, Carter ZHPY Sans, Mengshen Serif, Sans, Handwritten |
+| Zhuyin | Bpmf Huninn (the default), Bpmf Zihi Kai |
+| Pinyin | Taiwan Pinyin Kai |
 
 ## The list of fonts
 
@@ -20,12 +20,13 @@ the checks read it.
   take them out too. One exception: many e2e tests of Ruby use `lishu` as their example of a font, so they need another one if it goes.
 - **To add a font**, add its entry, its row in the table of `THIRD_PARTY_NOTICES.md` and, for one from npm, its `devDependencies` line. The entry
   has `drawnAs`, the family name inside the file: `fonts.spec.ts` checks it against what Chromium says it drew with.
-- An entry's source is a Fontsource package on npm, or one font file and its license: from an https address with a SHA-256, or in `assets/fonts/`.
-  Why the downloaded ones are not in git: [ADR 16](../adr/16-font-list-and-files.md).
+- An entry's source is a Fontsource package on npm, or one font file and its license: in `assets/fonts/`, or at an https address with a SHA-256.
+  The build downloads the latter into `.cache/fonts/`; no font of today's list is one, and CI keeps no cache of that folder
+  ([ADR 16](../adr/16-font-list-and-files.md)).
 
 ## How it works
 
-1. **Build**. `scripts/fetch-fonts.mjs` first puts the fonts that are not on npm in `.cache/fonts/` (about 72 MB, once) and checks their hashes.
+1. **Build**. `scripts/fetch-fonts.mjs` first puts the fonts that have an https address in `.cache/fonts/` and checks their hashes.
    Then `wxt.config.ts` gives each font a folder `fonts/<id>/` in the package: its files, `LICENSE.txt` and `chunks.json`
    (`scripts/font-files.ts`). A font from Fontsource is about a hundred woff2 files split by `unicode-range`, or one file; `chunks.json`
    lists them, with the ranges. The font files, those lists and the reading core `reading.js` are the only `web_accessible_resources`.
@@ -49,7 +50,8 @@ loaded ahead but registered on the page only while Alt is held.
 ## Known limits (expected, not bugs)
 
 - The readings are inside the font: a wrong one cannot be corrected here. The zhuyin fonts show one default reading per character, in the Taiwan
-  standard. The pinyin fonts differ: some pick a reading by the neighbouring characters, which they lose where an inline tag splits the text.
+  standard. The pinyin font picks a reading by the neighbouring characters (銀行 háng, 行走 xíng); it loses them where a change of weight,
+  such as `<b>`, splits the text.
 - Latin text loses the page's font too. A font in many files draws it if it has Latin glyphs; a font in one file is used from U+2E80 up only
   (so that a page with no Chinese text never reads its megabytes), and Latin falls back to the browser's default font.
 - Simplified characters may have no zhuyin.
@@ -73,5 +75,5 @@ browser's font requests) and checks the fallback loads the font and that turning
 
 ## Size
 
-With all 25 fonts, the package is about 148 MB and the zip about 120 MB. That is for the trial: the list is to be cut down before the Store. CI prints
-the size of the zip in the "Zip" step. The content script holds the list of fonts but no `chunks.json` (about 85 KB each): it is about 36 KB.
+With the fonts of today's list, the package is about 34 MB and the zip about 31 MB. The "Zip" step of CI prints the size of the zip and fails at
+35 MB or more. The content script holds the list of fonts but no `chunks.json` (about 85 KB each for a font in many files): it is about 32 KB.

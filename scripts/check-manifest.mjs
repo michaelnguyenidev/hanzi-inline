@@ -1,7 +1,7 @@
 // The built manifest may ask for `storage` and nothing else, the only host match is the content script's,
 // and the only web-accessible files are the fonts, their chunk lists and the reading core `reading.js`. The fonts in the
 // package are exactly those of `fonts/registry.ts`, each with its license next to it (not exposed) and a row in the table of
-// THIRD_PARTY_NOTICES.md; a font with a SHA-256 in the registry is that file, byte for byte. The content script must not
+// THIRD_PARTY_NOTICES.md; a font or license file with a SHA-256 in the registry is that file, byte for byte. The content script must not
 // bundle the reading core or a chunk list: it runs on every page, and those are loaded only when a method needs them
 // (core/reading-loader.ts, core/font-set.ts). Run after `pnpm build`.
 import { createHash } from 'node:crypto';
@@ -84,6 +84,10 @@ for (const { id, label, source } of FONTS.filter((f) => packaged.includes(f.id))
     const file = path.posix.basename(source.file.from);
     const got = files.includes(file) ? createHash('sha256').update(readFileSync(`${dir}/${file}`)).digest('hex') : 'none';
     if (got !== sha256) errors.push(`${label}: fonts/${id}/${file} is not the file named in fonts/registry.ts: SHA-256 ${got}`);
+  }
+  const licenseSha256 = 'file' in source ? source.license.sha256 : undefined;
+  if (licenseSha256 && createHash('sha256').update(license).digest('hex') !== licenseSha256) {
+    errors.push(`${label}: fonts/${id}/LICENSE.txt is not the license named in fonts/registry.ts`);
   }
   if (id === 'lishu') {
     for (const words of LISHU_CREDIT) {

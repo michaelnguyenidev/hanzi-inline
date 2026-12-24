@@ -28,12 +28,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # The fonts that are not on npm. scripts/fetch-fonts.mjs, run by the build, checks their hashes, cached or not.
-      - uses: actions/cache@v4
-        with:
-          path: .cache/fonts
-          key: fonts-${{ hashFiles('fonts/registry.ts') }}
-
       - name: Build (zero warnings)
         run: |
           set -o pipefail
@@ -46,7 +40,7 @@ jobs:
       - name: Manifest permissions (AC11)
         run: pnpm check:manifest
 
-      - name: Zip (font licenses inside, size printed)
+      - name: Zip (font licenses inside, under 35 MB)
         run: |
           pnpm zip
           zip=$(ls .output/*-chrome.zip)
@@ -56,7 +50,12 @@ jobs:
           while read -r file; do
             grep -qxF "$file" zip.txt || { echo "::error::$file is missing from the zip"; exit 1; }
           done < licenses.txt
-          echo "zip size: $(du -h "$zip" | cut -f1) ($(stat -c %s "$zip") bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+          size=$(stat -c %s "$zip")
+          echo "zip size: $(du -h "$zip" | cut -f1) ($size bytes)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -ge 35000000 ]; then
+            echo "::error::the zip is $size bytes, not under 35 MB"
+            exit 1
+          fi
 
       - name: Install Chromium for e2e
         run: pnpm exec playwright install --with-deps chromium

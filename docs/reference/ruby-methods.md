@@ -6,7 +6,7 @@ One method with three options, stored in `settings.ruby`. Every choice of the th
 |---|---|---|
 | `reading` | "Phiên âm" | `zhuyin-side` (right of the character, the default), `zhuyin-top` and `pinyin` (above it), `none` |
 | `hanViet` | "Hán Việt (dưới chữ)" | off (the default) or on: the first Hán Việt reading, always below the character |
-| `font` | "Font" | `page` (the default), or one of the 17 fonts with `use: 'ruby'` in `fonts/registry.ts` |
+| `font` | "Font" | `page` (the default), or one of the fonts with `use: 'ruby'` in `fonts/registry.ts` |
 
 With `none`, no Hán Việt and `page` there is nothing to show: the page is not touched at all and the popup says so. With `none`,
 no Hán Việt and a chosen font only the font changes, and the reading core is not loaded.
@@ -71,7 +71,7 @@ element per annotated character:
 ## The font
 
 - The list, and how to add or drop a font: [font-method.md](font-method.md#the-list-of-fonts). These fonts have no reading in them; Ruby draws it.
-- `core/font-set.ts` reads the font's `chunks.json` and the files that the page's text needs (one of up to 7 MB, or some of about a hundred small ones)
+- `core/font-set.ts` reads the font's `chunks.json` and the files that the page's text needs (one of about 5 MB, or some of about a hundred small ones)
   before the page is touched, and only for the chosen font. Text that the page adds later makes the browser read the file it needs. `disable()` removes the `FontFace`
   objects from the page; the loaded files stay in memory for the next `enable()`, until another font is used or the page is closed.
 - `lishu` is 教育部隸書, clerical script (`fonts/lishu/TW-MOE-Li.ttf`, 5.2 MB, about 4,800 characters). Its license (CC BY-ND) allows no change

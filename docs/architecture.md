@@ -18,8 +18,8 @@
 | `fonts/registry.ts` | the one list of the fonts a reader can choose, for Đổi font and Ruby, with their sources and hashes; see [reference/font-method.md](reference/font-method.md#the-list-of-fonts) |
 | `core/font-set.ts` | one font of the list on the page: reads its `chunks.json` and the files the text needs, registers and removes its faces; used by `font.ts` and `ruby.ts` |
 | `core/extension-font.ts` | loads one font file of the package, by URL or else from its bytes (used by `core/font-set.ts`) |
-| `assets/fonts/` | 教育部隸書, the Ministry's unmodified file, and its license; the license of Carter ZHPY Sans, whose repository has no copy |
-| `scripts/fetch-fonts.mjs`, `scripts/font-files.ts` | the fonts at build time: fetch those that are not on npm into `.cache/fonts/`, checked by hash; list what of each font goes in the package |
+| `assets/fonts/` | the fonts that are not on npm, unmodified, each with its license: 教育部隸書 (the Ministry's file) and Taiwan Pinyin Kai (its source repository is gone) |
+| `scripts/fetch-fonts.mjs`, `scripts/font-files.ts` | the fonts at build time: fetch those with an https address (none today) into `.cache/fonts/`, checked by hash; list what of each font goes in the package |
 | `core/text-nodes.ts` | shared walk for text-replacing methods: eligible Han text nodes, `SKIP_SELECTOR` |
 | `core/batch.ts` | `runInBatches`: time-sliced processing with an injected clock and pause (pure) |
 | `core/unicode-range.ts` | pure: parse CSS `unicode-range` and find the files of a font that a text needs (used by `core/font-set.ts` and the build) |

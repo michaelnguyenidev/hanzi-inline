@@ -1,2 +1,4 @@
 docs/README.md merge=union
 *.ttf binary
+*.woff2 binary
+assets/fonts/taiwan-pinyin-kai/OFL.txt -text

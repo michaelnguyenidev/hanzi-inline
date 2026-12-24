@@ -127,7 +127,7 @@ function lookFor(options: RubySettings): Look | null {
       font ? fontCss(font.family) : '',
     ].join(''),
     pageFont: font !== null,
-    // Up to 7 MB, so nothing is read unless a font is chosen, and then only the files with characters of the page.
+    // Several MB, so nothing is read unless a font is chosen, and then only the files with characters of the page.
     load: async () => void (await font?.load(document.body?.textContent ?? '')),
     attach: () => font?.attach({ rest: true }),
     detach: () => font?.detach(),
