@@ -14,7 +14,7 @@ Node 24 and pnpm, pinned by `packageManager` / `engines`. `devbox.json` is for t
 | `pnpm compile` | typecheck, strict |
 | `pnpm test` | Vitest unit tests (`tests/unit/`) |
 | `pnpm build` | build to `.output/chrome-mv3/`; must print no warnings. A font with an https address in `fonts/registry.ts` (none today) is downloaded into `.cache/fonts/` first (`pnpm fetch:fonts`) |
-| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage`, or exposes more than the fonts, their `chunks.json` and `reading.js`; if the packaged fonts are not those of `fonts/registry.ts`, each with its license, its hash and a row in `THIRD_PARTY_NOTICES.md`; or if the content script bundles the reading core or a chunk list |
+| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage`, or exposes more than the fonts, their `chunks.json` and `reading.js`; if the packaged fonts are not those of `fonts/registry.ts`, each with its license, its hash and a row in `THIRD_PARTY_NOTICES.md`; or if the content script bundles the reading core or a chunk list; or if an icon of `public/icon/` or the extension's name is wrong |
 | `pnpm test:e2e` | build, then Playwright with the unpacked extension in headless Chromium (`tests/e2e/`) |
 | `pnpm zip` | package for the Web Store |
 | `pnpm dev` | opens Chrome with the extension (human check, not for agents) |

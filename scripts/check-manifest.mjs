@@ -3,7 +3,9 @@
 // package are exactly those of `fonts/registry.ts`, each with its license next to it (not exposed) and a row in the table of
 // THIRD_PARTY_NOTICES.md; a font or license file with a SHA-256 in the registry is that file, byte for byte. The content script must not
 // bundle the reading core or a chunk list: it runs on every page, and those are loaded only when a method needs them
-// (core/reading-loader.ts, core/font-set.ts). Run after `pnpm build`.
+// (core/reading-loader.ts, core/font-set.ts). The manifest has the four icons, each a PNG of its size in the package, and
+// the name is the one in the manifest and on the toolbar button, with the former name in no file of the package.
+// Run after `pnpm build`.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -12,6 +14,10 @@ import { FONTS } from '../fonts/registry.ts';
 
 const OUT = '.output/chrome-mv3';
 const NOTICES = 'THIRD_PARTY_NOTICES.md';
+const NAME = 'Phiên âm Hán tự';
+const FORMER_NAME = 'Phiên âm chữ Hán';
+const ICON_SIZES = [16, 32, 48, 128];
+const PNG_SIGNATURE = '89504e470d0a1a0a';
 // 教育部隸書 may be passed along only as it is, with credit to the Ministry, under its own license.
 const LISHU_CREDIT = ['中華民國教育部', 'BY-ND 3.0'];
 const READING_FILE = 'reading.js';
@@ -95,6 +101,29 @@ for (const { id, label, source } of FONTS.filter((f) => packaged.includes(f.id))
       if (!notices.includes(words)) errors.push(`${label}: ${NOTICES} must say ${words}`);
     }
   }
+}
+
+for (const size of ICON_SIZES) {
+  const file = manifest.icons?.[size];
+  if (!file || !existsSync(`${OUT}/${file}`)) {
+    errors.push(`icons["${size}"] must name a file in the package, got ${JSON.stringify(file)}`);
+    continue;
+  }
+  // A PNG opens with its signature, then the IHDR chunk: width at byte 16, height at byte 20.
+  const png = readFileSync(`${OUT}/${file}`);
+  if (png.length < 24 || png.toString('hex', 0, 8) !== PNG_SIGNATURE) errors.push(`${file} is not a PNG`);
+  else if (png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size) {
+    errors.push(`${file} must be ${size}x${size}, is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
+  }
+}
+
+if (manifest.name !== NAME) errors.push(`name must be "${NAME}", got ${JSON.stringify(manifest.name)}`);
+if (manifest.action?.default_title !== NAME) {
+  errors.push(`action.default_title must be "${NAME}", got ${JSON.stringify(manifest.action?.default_title)}`);
+}
+for (const file of readdirSync(OUT, { recursive: true })) {
+  const full = path.join(OUT, file);
+  if (statSync(full).isFile() && readFileSync(full).includes(FORMER_NAME)) errors.push(`${file} still says "${FORMER_NAME}"`);
 }
 
 if (errors.length > 0) {
