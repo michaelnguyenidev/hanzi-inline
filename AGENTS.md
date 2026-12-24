@@ -61,6 +61,7 @@ and leave the PR open.
 - Changing what is stored: `normalize` must still read the old shape, with a unit test per old value.
 - Permissions stay at `storage` only, and the extension makes no network request (the fonts are read from the package
   itself). The only `web_accessible_resources` are the font files, their `chunks.json` lists and `reading.js`. CI enforces all of it (`pnpm check:manifest`, e2e).
+- "Cỡ trang" in the popup is Chrome's zoom of the tab (`entrypoints/popup/zoom.ts`), not an option of a method: keep it out of `Settings`, the content script and `renderers/`. See `docs/architecture.md`.
 - Fonts: `fonts/registry.ts` is the one list, for Đổi font and Ruby. To drop a font, delete its entry. To add one: an entry, a row in the table of `THIRD_PARTY_NOTICES.md`, and a
   `devDependencies` line if it is from npm. Tests go by the list, never by a font's name (`lishu` is the exception). Only `core/font-set.ts` loads them, and only the chosen one; never put a chunk list in the content
   script. `pnpm compile` and `pnpm test` must pass with no `.cache/fonts/`. See `docs/reference/font-method.md` and `docs/adr/16-font-list-and-files.md`.
