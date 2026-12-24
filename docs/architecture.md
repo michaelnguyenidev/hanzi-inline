@@ -25,6 +25,7 @@
 | `core/unicode-range.ts` | pure: parse CSS `unicode-range` and find the files of a font that a text needs (used by `core/font-set.ts` and the build) |
 | `core/reading/` | pure reading lookup (`lookup(text)`): traditional to simplified, `pinyin-pro`, override tables, zhuyin with a Taiwan layer; no DOM; see [reference/reading-core.md](reference/reading-core.md) |
 | `entrypoints/reading.ts`, `core/reading-loader.ts` | the reading core built as its own web-accessible file `reading.js`, and the loader Ruby and Tooltip call in `enable()` (and `prepare()`); the content script does not bundle the core ([ADR 11](adr/11-lazy-reading-core.md)) |
+| `public/icon/` | the extension's icon (`16`, `32`, `48`, `128` PNG), which WXT puts in the manifest's `icons`. A trial drawing (A1); the final one is made before the Store release |
 | `wxt.config.ts` | the manifest, and the fonts of the list put in the package: files, license and `chunks.json` in `fonts/<id>/` |
 | `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change; connects the Alt key to the controller |
 | `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings and, in `zoom.ts`, zooms the tab; of the method options it shows only those of the chosen method |

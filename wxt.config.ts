@@ -4,7 +4,7 @@ import { packageFiles } from './scripts/font-files';
 
 export default defineConfig({
   manifest: {
-    name: 'Phiên âm chữ Hán',
+    name: 'Phiên âm Hán tự',
     description: 'Hiển thị pinyin, zhuyin và Hán Việt trực tiếp trên trang web.',
     permissions: ['storage'],
     // Only the fonts, their chunk lists and the reading core (`entrypoints/reading.ts`) are exposed to pages, so the content

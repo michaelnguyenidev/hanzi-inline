@@ -24,6 +24,15 @@ const parts = (popup: Page) => ({
   status: popup.locator('#ruby-status'),
 });
 
+test('#24 AC4: the extension, its toolbar button, the popup title and heading carry the name', async ({ openPopup }) => {
+  const popup = await openPopup();
+  const manifest = await popup.evaluate(() => (globalThis as unknown as { chrome: { runtime: { getManifest(): { name: string; action: { default_title: string } } } } }).chrome.runtime.getManifest());
+  expect(manifest.name).toBe('Phiên âm Hán tự');
+  expect(manifest.action.default_title).toBe('Phiên âm Hán tự');
+  await expect(popup).toHaveTitle('Phiên âm Hán tự');
+  await expect(popup.getByRole('heading', { level: 1 })).toHaveText('Phiên âm Hán tự');
+});
+
 test('#15 AC1: the popup offers Tắt, Đổi font, Ruby and Tooltip, and shows only the options of the chosen one', async ({ openPopup }) => {
   const popup = await openPopup();
   const p = parts(popup);
