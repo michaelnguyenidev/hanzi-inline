@@ -182,7 +182,7 @@ describe('#16: the fonts', () => {
   });
 
   it('AC6: adding an entry is enough to offer it and to store it', async () => {
-    const added: FontEntry = { id: 'new-font', label: 'New', kind: 'mới', use: 'ruby', drawnAs: 'New', source: { npm: 'new-font' } };
+    const added: FontEntry = { id: 'new-font', label: 'New', use: 'ruby', drawnAs: 'New', source: { npm: 'new-font' } };
     const more = await withFonts((fonts) => [...fonts, added]);
     expect(more.RUBY_FONT_OPTIONS.at(-1)).toMatchObject({ id: 'new-font', label: 'New' });
     expect(more.normalize({ ruby: { font: 'new-font' } }).ruby.font).toBe('new-font');

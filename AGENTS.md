@@ -14,7 +14,7 @@ Node 24 and pnpm, pinned by `packageManager` / `engines`. `devbox.json` is for t
 | `pnpm compile` | typecheck, strict |
 | `pnpm test` | Vitest unit tests (`tests/unit/`) |
 | `pnpm build` | build to `.output/chrome-mv3/`; must print no warnings. A font with an https address in `fonts/registry.ts` (none today) is downloaded into `.cache/fonts/` first (`pnpm fetch:fonts`) |
-| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage`, or exposes more than the fonts, their `chunks.json` and `reading.js`; if the packaged fonts are not those of `fonts/registry.ts`, each with its license, its hash and a row in `THIRD_PARTY_NOTICES.md`; or if the content script bundles the reading core or a chunk list; or if an icon of `public/icon/` or the extension's name is wrong |
+| `pnpm check:manifest` | fail if the built manifest asks for anything beyond `storage`, or exposes more than the fonts, their `chunks.json` and `reading.js`; if the packaged fonts are not those of `fonts/registry.ts`, each with its license, its hash and a row in `THIRD_PARTY_NOTICES.md`; or if the content script bundles the reading core or a chunk list; or if the content script holds the popup's words; or if an icon of `public/icon/`, or the name or description in `public/_locales/`, is wrong |
 | `pnpm test:e2e` | build, then Playwright with the unpacked extension in headless Chromium (`tests/e2e/`) |
 | `pnpm zip` | package for the Web Store |
 | `pnpm dev` | opens Chrome with the extension (human check, not for agents) |
@@ -57,13 +57,17 @@ and leave the PR open.
 - Adding a method: an entry in `METHOD_OPTIONS` (`utils/settings.ts`), a file in `renderers/`, an entry in `RENDERERS`
   (`renderers/index.ts`). TypeScript fails the build if the last is forgotten. Its options are a group of their own in `Settings`, read in
   `normalize` and merged in `mergeSettings`, and a `<fieldset data-method="<id>">` in the popup.
+- A word the popup shows goes in `entrypoints/popup/text.ts`, in both languages, never in `index.html`, `utils/settings.ts` or
+  `fonts/registry.ts` (HTML names it with `data-text` / `data-label`). A new method, option or font needs its words there, else
+  `pnpm compile` fails. The content script never imports that file. The name and description of the extension are also in
+  `public/_locales/`. The language choice is its own storage key, not a part of `Settings`. See `docs/architecture.md`.
 - A new option of Ruby goes in `RubySettings` and `lookFor` (`renderers/ruby.ts`), never in a new method id: options must combine.
 - Changing what is stored: `normalize` must still read the old shape, with a unit test per old value.
 - Permissions stay at `storage` only, and the extension makes no network request (the fonts are read from the package
   itself). The only `web_accessible_resources` are the font files, their `chunks.json` lists and `reading.js`. CI enforces all of it (`pnpm check:manifest`, e2e).
 - "Cỡ trang" in the popup is Chrome's zoom of the tab (`entrypoints/popup/zoom.ts`), not an option of a method: keep it out of `Settings`, the content script and `renderers/`. See `docs/architecture.md`.
-- Fonts: `fonts/registry.ts` is the one list, for Đổi font and Ruby. To drop a font, delete its entry. To add one: an entry, a row in the table of `THIRD_PARTY_NOTICES.md`, and a
-  `devDependencies` line if it is from npm. Tests go by the list, never by a font's name (`lishu` is the exception). Only `core/font-set.ts` loads them, and only the chosen one; never put a chunk list in the content
+- Fonts: `fonts/registry.ts` is the one list, for Đổi font and Ruby. To drop a font, delete its entry. To add one: an entry, a row in the table of `THIRD_PARTY_NOTICES.md`, its `fontKind` words in
+  `entrypoints/popup/text.ts`, and a `devDependencies` line if it is from npm. Tests go by the list, never by a font's name (`lishu` is the exception). Only `core/font-set.ts` loads them, and only the chosen one; never put a chunk list in the content
   script. `pnpm compile` and `pnpm test` must pass with no `.cache/fonts/`. See `docs/reference/font-method.md` and `docs/adr/16-font-list-and-files.md`.
 - `assets/fonts/tw-moe-li/TW-MOE-Li.ttf` is CC BY-ND: never subset, convert or edit it. See `THIRD_PARTY_NOTICES.md`.
 - The reading core is not in the content script: Ruby and Tooltip load it in `enable()` (or `prepare()`) through `core/reading-loader.ts`.

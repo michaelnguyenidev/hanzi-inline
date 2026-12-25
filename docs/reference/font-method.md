@@ -1,6 +1,6 @@
 # Method Đổi font — change the font (`font`)
 
-Popup label: "Đổi font". Its one option is the font (`settings.fontMethod.family`, "Font" in the popup). Code: `renderers/font.ts`.
+Popup label: "Đổi font" / "Font swap". Its one option is the font (`settings.fontMethod.family`, "Font" in the popup). Code: `renderers/font.ts`.
 
 It forces a font that has the reading drawn inside each Han character on the page's text. The page's text is never changed. The
 font decides the reading: zhuyin or pinyin, never Hán Việt. The options of Ruby and Tooltip change nothing here.
@@ -18,7 +18,8 @@ the checks read it.
 - **To drop a font**, delete its entry. Settings that name it read as the default. The default of Đổi font is the first `font` entry, so
   dropping Bpmf Huninn makes the next one the default. Its line in `package.json` and its row in `THIRD_PARTY_NOTICES.md` do no harm if they stay;
   take them out too. One exception: many e2e tests of Ruby use `lishu` as their example of a font, so they need another one if it goes.
-- **To add a font**, add its entry, its row in the table of `THIRD_PARTY_NOTICES.md` and, for one from npm, its `devDependencies` line. The entry
+- **To add a font**, add its entry, its row in the table of `THIRD_PARTY_NOTICES.md`, a few words on its look in both languages (`fontKind` in
+  `entrypoints/popup/text.ts`; `pnpm compile` fails without them) and, for one from npm, its `devDependencies` line. The entry
   has `drawnAs`, the family name inside the file: `fonts.spec.ts` checks it against what Chromium says it drew with.
 - An entry's source is a Fontsource package on npm, or one font file and its license: in `assets/fonts/`, or at an https address with a SHA-256.
   The build downloads the latter into `.cache/fonts/`; no font of today's list is one, and CI keeps no cache of that folder

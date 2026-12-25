@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { TEXT } from '../../entrypoints/popup/text';
 import { FONTS, type FontEntry } from '../../fonts/registry';
 import { chineseFaces, isRemote, packageFiles } from '../../scripts/font-files';
 
@@ -34,9 +35,9 @@ describe('the list of fonts', () => {
   const entries: readonly FontEntry[] = FONTS;
 
   // No name and no count here: dropping a font must stay a change of one entry (AC6).
-  it('says for every font what it looks like, and for those of Đổi font which reading they draw, one group after the other', () => {
-    for (const { label, kind, use, group } of entries) {
-      expect(kind, label).not.toBe('');
+  it('says for every font what it looks like, in both languages, and for those of Đổi font which reading they draw, one group after the other', () => {
+    for (const { id, label, use, group } of entries) {
+      for (const { fontKind } of Object.values(TEXT)) expect(fontKind[id], label).toBeTruthy();
       expect(group !== undefined, label).toBe(use === 'font');
     }
     const groups = entries.flatMap(({ group }) => group ?? []);
@@ -65,7 +66,7 @@ describe('the list of fonts', () => {
 
   it('a font that was not fetched stops the build with the command to run', () => {
     const file = { from: 'https://example.com/not-there.ttf', sha256: '0'.repeat(64) };
-    const font: FontEntry = { id: 'x', label: 'X', kind: '', use: 'ruby', drawnAs: 'X', source: { file, license: file } };
+    const font: FontEntry = { id: 'x', label: 'X', use: 'ruby', drawnAs: 'X', source: { file, license: file } };
     expect(() => packageFiles(font)).toThrow('node scripts/fetch-fonts.mjs');
   });
 });

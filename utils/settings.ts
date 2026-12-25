@@ -1,36 +1,26 @@
 import { browser } from 'wxt/browser';
 import { FONTS, type FontEntry, type FontFamilyId, type RubyFontId } from '../fonts/registry';
 
-// Thêm id mới vào đây mỗi khi có phương pháp mới.
-export const METHOD_OPTIONS = [
-  { id: 'off', label: 'Tắt' },
-  { id: 'font', label: 'Đổi font' },
-  { id: 'ruby', label: 'Ruby' },
-  { id: 'tooltip', label: 'Tooltip' },
-] as const;
+// Thêm id mới vào đây mỗi khi có phương pháp mới. The words of these options and the ones below are the popup's
+// (`entrypoints/popup/text.ts`): the content script bundles this file and never shows them.
+export const METHOD_OPTIONS = [{ id: 'off' }, { id: 'font' }, { id: 'ruby' }, { id: 'tooltip' }] as const;
 
 export type MethodId = (typeof METHOD_OPTIONS)[number]['id'];
 
 // What Ruby draws: a reading, Hán Việt below the character (a switch of its own), and the font of the characters.
-export const RUBY_READING_OPTIONS = [
-  { id: 'zhuyin-side', label: 'Zhuyin bên phải' },
-  { id: 'zhuyin-top', label: 'Zhuyin trên đầu' },
-  { id: 'pinyin', label: 'Pinyin' },
-  { id: 'none', label: 'Không' },
-] as const;
+export const RUBY_READING_OPTIONS = [{ id: 'zhuyin-side' }, { id: 'zhuyin-top' }, { id: 'pinyin' }, { id: 'none' }] as const;
 
 /** An option of a list in the popup. */
 export interface Choice<T extends string> {
   id: T;
-  label: string;
-  kind?: string; // a few words more
+  label?: string; // a font's own name, the same in every language
   group?: FontEntry['group'];
 }
 
 // The fonts of a method, from the one list of them (fonts/registry.ts).
 const fontsFor = <T extends string>(use: FontEntry['use']) => (FONTS as readonly FontEntry[]).filter((f) => f.use === use) as (FontEntry & { id: T })[];
 
-export const RUBY_FONT_OPTIONS: readonly Choice<RubyFont>[] = [{ id: 'page', label: 'Font của trang' }, ...fontsFor<RubyFontId>('ruby')];
+export const RUBY_FONT_OPTIONS: readonly Choice<RubyFont>[] = [{ id: 'page' }, ...fontsFor<RubyFontId>('ruby')];
 export const FONT_FAMILY_OPTIONS: readonly Choice<FontFamilyId>[] = fontsFor<FontFamilyId>('font');
 
 export type RubyReading = (typeof RUBY_READING_OPTIONS)[number]['id'];
@@ -51,20 +41,13 @@ export interface FontMethodSettings {
 export const rubyShowsSomething = ({ reading, hanViet, font }: RubySettings) => reading !== 'none' || hanViet || font !== 'page';
 
 // The rows of the Tooltip box. At least one is always on.
-export const TOOLTIP_ROW_OPTIONS = [
-  { id: 'zhuyin', label: 'Zhuyin' },
-  { id: 'pinyin', label: 'Pinyin' },
-  { id: 'hanViet', label: 'Hán Việt' },
-] as const;
+export const TOOLTIP_ROW_OPTIONS = [{ id: 'zhuyin' }, { id: 'pinyin' }, { id: 'hanViet' }] as const;
 
 export type TooltipRow = (typeof TOOLTIP_ROW_OPTIONS)[number]['id'];
 export type TooltipSettings = Record<TooltipRow, boolean>;
 
 // "Hold Alt" mode: how much of the page shows readings while Alt is held (Tooltip ignores it).
-export const HOLD_SCOPE_OPTIONS = [
-  { id: 'screen', label: 'Cả phần đang thấy trên màn hình' },
-  { id: 'paragraph', label: 'Chỉ đoạn văn dưới con trỏ chuột' },
-] as const;
+export const HOLD_SCOPE_OPTIONS = [{ id: 'screen' }, { id: 'paragraph' }] as const;
 
 export type HoldScope = (typeof HOLD_SCOPE_OPTIONS)[number]['id'];
 

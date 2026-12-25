@@ -3,18 +3,27 @@
 // package are exactly those of `fonts/registry.ts`, each with its license next to it (not exposed) and a row in the table of
 // THIRD_PARTY_NOTICES.md; a font or license file with a SHA-256 in the registry is that file, byte for byte. The content script must not
 // bundle the reading core or a chunk list: it runs on every page, and those are loaded only when a method needs them
-// (core/reading-loader.ts, core/font-set.ts). The manifest has the four icons, each a PNG of its size in the package, and
-// the name is the one in the manifest and on the toolbar button, with the former name in no file of the package.
+// (core/reading-loader.ts, core/font-set.ts), and none of the popup's words (entrypoints/popup/text.ts). The manifest has
+// the four icons, each a PNG of its size in the package; its name, description and toolbar title are Chrome's messages,
+// in Vietnamese and English (English for any other language), with the former name in no file of the package.
 // Run after `pnpm build`.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { TEXT } from '../entrypoints/popup/text.ts';
 import { FONTS } from '../fonts/registry.ts';
 
 const OUT = '.output/chrome-mv3';
 const NOTICES = 'THIRD_PARTY_NOTICES.md';
-const NAME = 'Phiên âm Hán tự';
+// What the manifest says, and Chrome reads from `_locales/<language>/messages.json`.
+const NAME = '__MSG_extName__';
+const DESCRIPTION = '__MSG_extDescription__';
+const LOCALES = ['vi', 'en'];
+const DEFAULT_LOCALE = 'en';
+const DESCRIPTION_LIMIT = 132; // the Web Store's
+// Popup words this long are no label that the content script could hold by itself ("Hán Việt" in the tooltip box).
+const WORDS_MIN = 12;
 const FORMER_NAME = 'Phiên âm chữ Hán';
 const ICON_SIZES = [16, 32, 48, 128];
 const PNG_SIGNATURE = '89504e470d0a1a0a';
@@ -117,10 +126,36 @@ for (const size of ICON_SIZES) {
   }
 }
 
-if (manifest.name !== NAME) errors.push(`name must be "${NAME}", got ${JSON.stringify(manifest.name)}`);
-if (manifest.action?.default_title !== NAME) {
-  errors.push(`action.default_title must be "${NAME}", got ${JSON.stringify(manifest.action?.default_title)}`);
+const says = { name: [manifest.name, NAME], description: [manifest.description, DESCRIPTION], default_locale: [manifest.default_locale, DEFAULT_LOCALE] };
+says['action.default_title'] = [manifest.action?.default_title, NAME];
+for (const [key, [got, wanted]] of Object.entries(says)) {
+  if (got !== wanted) errors.push(`${key} must be "${wanted}", got ${JSON.stringify(got)}`);
 }
+const locales = list(`${OUT}/_locales`);
+if (!same(locales, LOCALES)) errors.push(`_locales must hold exactly [${LOCALES}], got [${locales}]`);
+for (const language of LOCALES.filter((l) => locales.includes(l))) {
+  const file = `_locales/${language}/messages.json`;
+  const { extName, extDescription } = JSON.parse(readFileSync(`${OUT}/${file}`, 'utf8'));
+  if (extName?.message !== TEXT[language].name) {
+    errors.push(`${file}: extName must be the popup's name "${TEXT[language].name}", got ${JSON.stringify(extName?.message)}`);
+  }
+  const length = extDescription?.message?.length ?? 0;
+  if (length === 0 || length > DESCRIPTION_LIMIT) errors.push(`${file}: extDescription must have 1 to ${DESCRIPTION_LIMIT} characters, has ${length}`);
+}
+
+// The content script runs on every page: the popup's table must not be in it. The popup's own bundle must hold the same
+// words as written, else this check would not see them in the content script either (a build that escapes them).
+const strings = (value) => (typeof value === 'string' ? [value] : Object.values(value).flatMap(strings));
+const popupScript = list(`${OUT}/chunks`)
+  .filter((file) => file.startsWith('popup-') && file.endsWith('.js'))
+  .map((file) => readFileSync(`${OUT}/chunks/${file}`, 'utf8'))
+  .join('');
+const content = contentBytes > 0 ? readFileSync(`${OUT}/${CONTENT_FILE}`, 'utf8') : '';
+const popupWords = [...new Set(strings(TEXT).filter((words) => words.length >= WORDS_MIN))];
+const unseen = popupWords.filter((words) => !popupScript.includes(words));
+if (unseen.length > 0) errors.push(`the popup's script does not hold "${unseen[0]}" as written (${unseen.length} such): the check of ${CONTENT_FILE} cannot work`);
+const leaked = popupWords.filter((words) => content.includes(words));
+if (leaked.length > 0) errors.push(`${CONTENT_FILE} holds the popup's words ("${leaked[0]}", ${leaked.length} such): does it import entrypoints/popup/text.ts?`);
 for (const file of readdirSync(OUT, { recursive: true })) {
   const full = path.join(OUT, file);
   if (statSync(full).isFile() && readFileSync(full).includes(FORMER_NAME)) errors.push(`${file} still says "${FORMER_NAME}"`);

@@ -30,17 +30,26 @@ export function unpackedExtensionId(extensionPath: string): string {
   return [...hex].map((c) => String.fromCharCode('a'.charCodeAt(0) + parseInt(c, 16))).join('');
 }
 
-/** A browser with the extension, on a profile folder of its own. */
-export function launch(userDataDir: string): Promise<BrowserContext> {
+/**
+ * A browser with the extension, on a profile folder of its own. `language` is Chrome's: Vietnamese unless a test says
+ * otherwise, since the tests find things in the popup by their Vietnamese words. On Linux it takes two settings: the
+ * `LANGUAGE` variable picks `_locales`, and `locale` picks `i18n.getUILanguage()` (left out, the test runner makes it
+ * `en-US`).
+ */
+export function launch(userDataDir: string, language = 'vi'): Promise<BrowserContext> {
   // `channel: 'chromium'` is the full Chromium in new headless mode, which supports extensions.
   return chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,
     args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
+    env: { ...(process.env as Record<string, string>), LANGUAGE: language },
+    locale: language,
   });
 }
 
 interface Fixtures {
+  /** Chrome's language: `test.use({ language: 'en' })`. */
+  language: string;
   context: BrowserContext;
   extensionId: string;
   baseUrl: string;
@@ -76,9 +85,11 @@ export const test = base.extend<Fixtures>({
     await new Promise((resolve) => server.close(resolve));
   },
 
-  context: async ({}, use) => {
+  language: ['vi', { option: true }],
+
+  context: async ({ language }, use) => {
     const userDataDir = mkdtempSync(path.join(tmpdir(), 'hanzi-inline-e2e-'));
-    const context = await launch(userDataDir);
+    const context = await launch(userDataDir, language);
     await use(context);
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });

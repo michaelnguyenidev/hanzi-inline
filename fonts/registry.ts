@@ -15,9 +15,8 @@ export interface SourceFile {
 export interface FontEntry {
   /** Stored in the settings, and the name of the folder in the package (`fonts/<id>/`): never reuse one for another font. */
   id: string;
+  /** The font's own name, shown in every language. What its letters look like is in `entrypoints/popup/text.ts`, by id. */
   label: string;
-  /** What the letters look like, in a few words. */
-  kind: string;
   /** The method that offers it. Fonts for `font` have the reading drawn into each character; fonts for `ruby` do not. */
   use: 'ruby' | 'font';
   /** The reading a `font` one draws. */
@@ -33,7 +32,6 @@ export const FONTS = [
   {
     id: 'lishu', // the only id stored before there was a list (#13)
     label: '教育部隸書',
-    kind: 'lệ thư',
     use: 'ruby',
     drawnAs: 'TW-MOE-Li',
     // CC BY-ND: the Ministry's file as it is, never a subset or another format.
@@ -42,18 +40,17 @@ export const FONTS = [
       license: { from: 'assets/fonts/tw-moe-li/LICENSE.txt' },
     },
   },
-  { id: 'lxgw-wenkai-tc', label: 'LXGW WenKai TC', kind: 'khải thư, nét thanh', use: 'ruby', drawnAs: 'LXGW WenKai TC', source: { npm: '@fontsource/lxgw-wenkai-tc' } },
-  { id: 'huninn', label: 'Huninn', kind: 'nét tròn, mềm', use: 'ruby', drawnAs: 'Huninn', source: { npm: '@fontsource/huninn' } },
-  { id: 'noto-serif-tc', label: 'Noto Serif TC', kind: 'minh thể, có chân', use: 'ruby', drawnAs: 'Noto Serif TC ExtraLight', source: { npm: '@fontsource/noto-serif-tc' } },
-  { id: 'noto-sans-tc', label: 'Noto Sans TC', kind: 'hắc thể, không chân', use: 'ruby', drawnAs: 'Noto Sans TC Thin', source: { npm: '@fontsource/noto-sans-tc' } },
+  { id: 'lxgw-wenkai-tc', label: 'LXGW WenKai TC', use: 'ruby', drawnAs: 'LXGW WenKai TC', source: { npm: '@fontsource/lxgw-wenkai-tc' } },
+  { id: 'huninn', label: 'Huninn', use: 'ruby', drawnAs: 'Huninn', source: { npm: '@fontsource/huninn' } },
+  { id: 'noto-serif-tc', label: 'Noto Serif TC', use: 'ruby', drawnAs: 'Noto Serif TC ExtraLight', source: { npm: '@fontsource/noto-serif-tc' } },
+  { id: 'noto-sans-tc', label: 'Noto Sans TC', use: 'ruby', drawnAs: 'Noto Sans TC Thin', source: { npm: '@fontsource/noto-sans-tc' } },
 
   // Đổi font
-  { id: 'bpmf-huninn', label: 'Bpmf Huninn', kind: 'nét tròn, mềm', use: 'font', group: 'zhuyin', drawnAs: 'Bpmf Huninn', source: { npm: '@fontsource/bpmf-huninn' } },
-  { id: 'bpmf-zihi-kai', label: 'Bpmf Zihi Kai', kind: 'khải thư, như sách giáo khoa', use: 'font', group: 'zhuyin', drawnAs: 'Bpmf Zihi Kai Std', source: { npm: '@fontsource/bpmf-zihi-kai-std' } },
+  { id: 'bpmf-huninn', label: 'Bpmf Huninn', use: 'font', group: 'zhuyin', drawnAs: 'Bpmf Huninn', source: { npm: '@fontsource/bpmf-huninn' } },
+  { id: 'bpmf-zihi-kai', label: 'Bpmf Zihi Kai', use: 'font', group: 'zhuyin', drawnAs: 'Bpmf Zihi Kai Std', source: { npm: '@fontsource/bpmf-zihi-kai-std' } },
   {
     id: 'taiwan-pinyin-kai',
     label: 'Taiwan Pinyin Kai',
-    kind: 'khải thư, nét thanh',
     use: 'font',
     group: 'pinyin',
     drawnAs: '臺灣拼音楷',
