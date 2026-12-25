@@ -28,13 +28,16 @@
 | `public/icon/` | the extension's icon (`16`, `32`, `48`, `128` PNG), which WXT puts in the manifest's `icons`. A trial drawing (A1); the final one is made before the Store release |
 | `wxt.config.ts` | the manifest, and the fonts of the list put in the package: files, license and `chunks.json` in `fonts/<id>/` |
 | `public/_locales/` | the extension's name and description for Chrome, in `vi` and `en`; see [Two languages](#two-languages) |
-| `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change; connects the Alt key to the controller |
-| `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings and, in `zoom.ts`, zooms the tab; of the method options it shows only those of the chosen method |
+| `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change; connects the Alt key to the controller; applies the text size of its hostname and tells the popup that hostname |
+| `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings and, in `text-size.ts`, the text size of the tab's site; of the method options it shows only those of the chosen method |
 | `entrypoints/popup/text.ts`, `language.ts` | every word of the popup in Vietnamese and English, and which of the two is shown (the `language` key of storage) |
-| `entrypoints/popup/zoom.ts` | "Cỡ trang": Chrome's zoom of the active tab (`tabs.getZoom` / `setZoom`, no permission needed); see [Page zoom](#page-zoom) |
+| `utils/text-size.ts` | "Cỡ chữ": the levels, and the only code that reads or writes the stored size of a hostname; see [Text size](#text-size) |
+| `core/text-size.ts` | "Cỡ chữ" on the page: marks the elements that hold text with their own size and scales them with one `<style>` |
+| `entrypoints/popup/text-size.ts` | "Cỡ chữ" in the popup: asks the tab for its hostname, shows and stores the level |
 | `test-pages/basic.html` | page with hard cases (polyphones, inputs, editable areas, code, dynamic content) for tests and by-hand checks |
 | `test-pages/tooltip.html` | page for Tooltip: hostile page CSS, form fields, code, a tall body to scroll |
 | `test-pages/hold-alt.html` | paragraphs of several lines, on the page and in a scrolling area, and form fields, for "hold Alt" mode |
+| `test-pages/text-size.html` | px and relative sizes, nested text, form fields, a fixed box, pictures, page transitions, for "Cỡ chữ" |
 | `test-pages/long.html`, `framework.html` | 2,000 paragraphs; a page that updates its own text nodes on a timer (Ruby measurements) |
 
 ## Data flow
@@ -69,16 +72,38 @@ every page, and a language is nothing to a page. Missing or unknown reads as "Th
 new choice writes the same words again in place. The content script does not import the table (`check:manifest`). The words
 of the Tooltip box on a page (Pinyin, Zhuyin, Hán Việt) are the renderer's and are not translated, nor are console messages.
 
-## Page zoom
+## Text size
 
-"Cỡ trang" (100, 125, 150, 200, 250%) is not a setting of the extension and is outside the data flow above. The popup
-reads and sets Chrome's own zoom of the tab it was opened on, so the whole page grows, annotations included, under every
-method and with the method off. Chrome remembers the level for the site, so other tabs of the same site follow. Nothing
-is stored, and the content script and the renderers know nothing about it.
+"Cỡ chữ" (100, 125, 150, 200, 250, 300, 350%) makes only the text of a page bigger; pictures and boxes of a fixed
+size stay. It stands beside the data flow above: not part of `Settings`, not a renderer, unknown to the `Controller`.
+It works under every method and with the method off.
 
-- Opening the popup only reads the level. A level outside the five (110% after Ctrl +) is shown as one more option.
-- On a page Chrome does not let an extension zoom (`chrome://` pages), the choice goes back and the popup says so.
-- Not done on purpose: `text-size-adjust` has no effect in desktop Chromium, and CSS `zoom` pushes a `100vw` bar off the screen (measured for #23).
+1. The popup may not read the tab's address, so it asks the content script for the hostname (`tabs.sendMessage`). No
+   answer (`chrome://` pages, a tab opened before the extension was reloaded) leaves the choice off, with a message.
+2. It stores `textSize:<hostname>` in `browser.storage.local`; 100% removes the key, and anything unknown reads as 100%.
+3. Every tab of that hostname follows `storage.onChanged`. A method is not run again.
+
+On the page (`core/text-size.ts`), each element that holds text gets `data-phien-am-size="<font-size>-<line-height>"`,
+its own computed values, and one `<style>` has a rule per pair with those values times the level. The values are
+absolute, so nested text is not scaled twice, and another level only rewrites the `<style>`.
+
+- The attribute is not `data-phien-am`: `disable()` of a method and `countLeftovers()` go by that one.
+- Text added later is read with the rules taken off and page transitions stopped, else it would read a scaled size
+  and be scaled again. A `MutationObserver` finds it, at most once per 200 ms on a page that keeps changing.
+- A Ruby wrapper counts as its parent's text and inherits its size, also under a page rule for every `span`.
+  Annotations are sized relative to their character, so they grow with it. The Tooltip box keeps its own size.
+- At 100% nothing is added and nothing watches the page. Going back to 100% removes the `<style>` and every mark.
+
+Accepted limits:
+
+- A page with boxes of a fixed size can cover or cut off the bigger text.
+- Text in pictures, SVG, MathML and `iframe` does not grow. Text in a Shadow DOM and text drawn by `::before` /
+  `::after` is not marked: it grows only where it inherits its size from a marked element.
+- The size of an element is read once: a page that changes it later (window width, hover) is not followed.
+- A page's own inline `!important` font size wins over the level.
+
+The first version of this choice zoomed the tab (#23). A zoom level it left on a site stays until the reader resets
+it (Ctrl + 0).
 
 ## Rules the code relies on
 
@@ -90,11 +115,11 @@ is stored, and the content script and the renderers know nothing about it.
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize` with the conversion of old settings, `saveSettings`, the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-key.test.ts`), the list of fonts and what the build takes of them (`font-files.test.ts`), the popup's language choice and words (`popup-language.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
+- `tests/unit/` (Vitest): `normalize` with the conversion of old settings, `saveSettings`, the stored text size and its rules (`text-size.test.ts`), the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-key.test.ts`), the list of fonts and what the build takes of them (`font-files.test.ts`), the popup's language choice and words (`popup-language.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The popup and switching
   are in `switcher.spec.ts`, the two languages in `language.spec.ts` (the others run Chrome in Vietnamese: `launch()` in `fixtures.ts`), Đổi font in `font.spec.ts`, every font of the list in `fonts.spec.ts`, Ruby in `ruby.spec.ts` (drawing, copy and restore for sixteen combinations, the whole suite for four),
   its layout, line breaks and clerical script in `ruby-zhuyin.spec.ts`, the tooltip tests in `tooltip.spec.ts`, "hold Alt" mode for every method in
-  `hold.spec.ts`, "Cỡ trang" in `zoom.spec.ts`; all but `ruby.spec.ts` save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
+  `hold.spec.ts` (at 200% text size too), "Cỡ chữ" in `text-size.spec.ts`; all but `ruby.spec.ts` save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
 - `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the packaged fonts against `fonts/registry.ts` (files, licenses, hashes, a row in `THIRD_PARTY_NOTICES.md`), the name and description in `_locales/`, no popup words in the content script, and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.

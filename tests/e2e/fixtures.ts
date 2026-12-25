@@ -9,6 +9,7 @@ import { FONTS, type FontEntry } from '../../fonts/registry';
 import type { RubyFont, RubySettings, SettingsPatch } from '../../utils/settings';
 
 export const MARKER = 'data-phien-am';
+export const SIZE_MARKER = 'data-phien-am-size'; // "Cỡ chữ" (core/text-size.ts)
 export const METHOD_COUNT = 4; // Tắt, Đổi font, Ruby, Tooltip
 const EXTENSION_PATH = realpathSync(path.resolve('.output/chrome-mv3'));
 const TEST_PAGES = path.resolve('test-pages');
@@ -111,12 +112,13 @@ export const test = base.extend<Fixtures>({
     await use(async (pagePath = '/basic.html') => {
       const page = await context.newPage();
       // Record every node/attribute the page gains that is not inside a marked subtree (AC11).
-      await page.addInitScript((marker) => {
+      await page.addInitScript(([marker, size]) => {
         const violations: string[] = [];
         (window as unknown as { __violations: string[] }).__violations = violations;
         const marked = (node: Node | null): boolean => {
           for (let n: Node | null = node; n; n = n.parentNode) {
-            if (n instanceof Element && n.hasAttribute(marker)) return true;
+            // "Cỡ chữ" marks page elements with its own attribute: only its <style> is the extension's as a whole.
+            if (n instanceof Element && (n.hasAttribute(marker!) || (n.nodeName === 'STYLE' && n.hasAttribute(size!)))) return true;
           }
           return false;
         };
@@ -128,7 +130,7 @@ export const test = base.extend<Fixtures>({
             r.removedNodes.forEach((n) => removedFrom.set(n, r.target));
             if (r.type === 'attributes') {
               // The marker itself coming or going is the extension's own bookkeeping, not page damage.
-              if (r.attributeName !== marker && !marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
+              if (r.attributeName !== marker && r.attributeName !== size && !marked(r.target)) violations.push(`attribute ${r.attributeName} on <${(r.target as Element).tagName}>`);
             } else if (r.type === 'childList' && !marked(r.target)) {
               r.addedNodes.forEach((n) => {
                 if (!marked(n) && removedFrom.get(n) !== r.target) violations.push(`added ${n.nodeName} to <${(r.target as Element).tagName}>`);
@@ -138,7 +140,7 @@ export const test = base.extend<Fixtures>({
         }).observe(document, { childList: true, subtree: true, attributes: true });
         if (document.readyState === 'complete') observe();
         else window.addEventListener('load', observe, { once: true });
-      }, MARKER);
+      }, [MARKER, SIZE_MARKER]);
       await page.goto(`${baseUrl}${pagePath}`);
       return page;
     });

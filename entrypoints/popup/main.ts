@@ -17,7 +17,7 @@ import {
 } from '../../utils/settings';
 import { LANGUAGE_CHOICES, languageFor, loadLanguage, saveLanguage, type LanguageChoice } from './language';
 import { LANGUAGE_NAMES, TEXT, type PopupText } from './text';
-import { initZoom } from './zoom';
+import { initTextSize } from './text-size';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const all = (selector: string) => document.querySelectorAll<HTMLElement>(selector);
@@ -149,8 +149,8 @@ async function init() {
     void saveLanguage(choice);
   });
 
-  // On its own: the page's zoom is not a setting of the extension.
-  bind(initZoom(find('select[name="pageZoom"]'), find('#zoom-status'), (problem) => text[problem]));
+  // On its own: the text size is not a setting of the extension.
+  bind(initTextSize(find('select[name="textSize"]'), find('#text-size-status'), () => text.textSizeRefused));
   bind(refresh);
   document.body.hidden = false;
 }
