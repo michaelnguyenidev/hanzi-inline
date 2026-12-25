@@ -14,7 +14,23 @@ function show(select: HTMLSelectElement, percent: number) {
   select.value = String(percent);
 }
 
-export async function initZoom(select: HTMLSelectElement, status: HTMLElement) {
+/** What can go wrong, as a key of the popup's table (text.ts). */
+export type ZoomProblem = 'zoomRefused' | 'zoomUnreadable';
+
+// Returns what writes the status line again: the caller runs it when the language changes.
+export function initZoom(select: HTMLSelectElement, status: HTMLElement, words: (problem: ZoomProblem) => string): () => void {
+  let problem: ZoomProblem | null = null;
+  const write = () => {
+    status.textContent = problem ? words(problem) : '';
+  };
+  void follow(select, (next) => {
+    problem = next;
+    write();
+  });
+  return write;
+}
+
+async function follow(select: HTMLSelectElement, say: (problem: ZoomProblem | null) => void) {
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
     const tabId = tab!.id!;
@@ -25,16 +41,16 @@ export async function initZoom(select: HTMLSelectElement, status: HTMLElement) {
 
     select.addEventListener('change', async () => {
       const picked = Number(select.value);
-      status.textContent = '';
+      say(null);
       try {
         await browser.tabs.setZoom(tabId, picked / 100);
         current = picked;
       } catch {
-        status.textContent = 'Trang này không đổi cỡ được.'; // chrome:// pages and the like
+        say('zoomRefused'); // chrome:// pages and the like
       }
       show(select, current);
     });
   } catch {
-    status.textContent = 'Không đọc được cỡ của trang này.';
+    say('zoomUnreadable');
   }
 }

@@ -4,8 +4,12 @@ import { packageFiles } from './scripts/font-files';
 
 export default defineConfig({
   manifest: {
-    name: 'Phiên âm Hán tự',
-    description: 'Hiển thị pinyin, zhuyin và Hán Việt trực tiếp trên trang web.',
+    // Chrome picks `public/_locales/` by its own language: Vietnamese, else English. The popup's own words are not here
+    // (entrypoints/popup/text.ts). `default_title` must be said: WXT would take it from the popup's <title>.
+    default_locale: 'en',
+    name: '__MSG_extName__',
+    description: '__MSG_extDescription__',
+    action: { default_title: '__MSG_extName__' },
     permissions: ['storage'],
     // Only the fonts, their chunk lists and the reading core (`entrypoints/reading.ts`) are exposed to pages, so the content
     // script can load them, and it loads only what the chosen method and font need. `*` also matches the `/` of a folder.

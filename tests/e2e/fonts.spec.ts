@@ -1,5 +1,6 @@
 import type { CDPSession, Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { TEXT } from '../../entrypoints/popup/text';
 import type { SettingsPatch } from '../../utils/settings';
 import { chooseMethod, expect, familyOf, fontsOf, MARKER, markerIds, ownFaces, platformFonts, storeSettings, test, type Font } from './fixtures';
 
@@ -33,7 +34,7 @@ const names = async (cdp: CDPSession, selector: string) => (await platformFonts(
 
 test('AC1 + AC2: the popup offers every font of the list with a few words on its look, those of Đổi font in two groups', async ({ openPopup }) => {
   const popup = await openPopup();
-  const text = ({ label, kind }: Font) => `${label} – ${kind}`;
+  const text = ({ id, label }: Font) => `${label} – ${TEXT.vi.fontKind[id]}`;
   await chooseMethod(popup, 'Ruby');
   await expect(popup.locator('select[name="rubyFont"] option')).toHaveText(['Font của trang', ...METHODS.ruby.fonts.map(text)]);
   await chooseMethod(popup, 'Đổi font');

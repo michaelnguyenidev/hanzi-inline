@@ -1,40 +1,45 @@
 <!doctype html>
-<html lang="vi">
+<html>
   <head>
     <meta charset="UTF-8" />
-    <title>Phiên âm Hán tự</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
-  <body>
-    <h1>Phiên âm Hán tự</h1>
+  <!-- No words here: main.ts writes them in the chosen language (`data-text`, `data-label`: keys of text.ts) and only then
+       shows the popup, so the other language never flashes. -->
+  <body hidden>
+    <h1 data-text="name"></h1>
     <fieldset id="methods">
-      <legend>Phương pháp hiển thị</legend>
+      <legend data-text="methods"></legend>
     </fieldset>
     <fieldset data-method="font" hidden>
-      <legend>Tùy chọn Đổi font</legend>
-      <label>Font <select name="fontFamily"></select></label>
+      <legend data-text="fontOptions"></legend>
+      <label><span data-text="font"></span> <select name="fontFamily"></select></label>
     </fieldset>
     <fieldset data-method="ruby" hidden>
-      <legend>Tùy chọn Ruby</legend>
+      <legend data-text="rubyOptions"></legend>
       <fieldset id="ruby-reading">
-        <legend>Phiên âm</legend>
+        <legend data-text="reading"></legend>
       </fieldset>
-      <label><input type="checkbox" name="rubyHanViet" /> Hán Việt (dưới chữ)</label>
-      <label>Font <select name="rubyFont"></select></label>
+      <label><input type="checkbox" name="rubyHanViet" /> <span data-text="rubyHanViet"></span></label>
+      <label><span data-text="font"></span> <select name="rubyFont"></select></label>
       <p role="status" id="ruby-status"></p>
     </fieldset>
     <fieldset data-method="tooltip" id="tooltip-rows" hidden>
-      <legend>Tùy chọn Tooltip</legend>
+      <legend data-text="tooltipOptions"></legend>
     </fieldset>
     <fieldset>
-      <legend>Khi nào hiện</legend>
-      <label><input type="checkbox" role="switch" name="holdAlt" /> Chỉ hiện khi giữ Alt</label>
-      <label id="hold-scope">Phạm vi khi giữ Alt <select name="holdScope"></select></label>
+      <legend data-text="when"></legend>
+      <label><input type="checkbox" role="switch" name="holdAlt" /> <span data-text="holdAlt"></span></label>
+      <label id="hold-scope"><span data-text="holdScopeLabel"></span> <select name="holdScope"></select></label>
     </fieldset>
     <fieldset>
-      <legend>Cỡ trang</legend>
-      <select name="pageZoom" aria-label="Cỡ trang" disabled></select>
+      <legend data-text="zoom"></legend>
+      <select name="pageZoom" data-label="zoom" disabled></select>
       <p role="status" id="zoom-status"></p>
+    </fieldset>
+    <fieldset>
+      <legend data-text="language"></legend>
+      <select name="language" data-label="language"></select>
     </fieldset>
     <script type="module" src="./main.ts"></script>
   </body>

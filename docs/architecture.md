@@ -4,7 +4,7 @@
 
 | Path | Role |
 |---|---|
-| `utils/settings.ts` | `Settings` type (the chosen method, and one group of options per method: `fontMethod`, `ruby`, `tooltip`), the option lists, `normalize` (also converts settings stored before #15), `mergeSettings`, and the only code that reads or writes `browser.storage.local` |
+| `utils/settings.ts` | `Settings` type (the chosen method, and one group of options per method: `fontMethod`, `ruby`, `tooltip`), the option lists, `normalize` (also converts settings stored before #15), `mergeSettings`, and the only code that reads or writes the settings in `browser.storage.local`. It holds ids, no words for a reader |
 | `core/renderer.ts` | the `Renderer { id, enable(settings, hold?), disable(), prepare?() }` contract, `Hold`, `MARKER_ATTR`, `countLeftovers()` |
 | `core/controller.ts` | `Controller`: keeps the active renderer, runs switches one at a time through a promise queue; `press()` / `release()` for "hold Alt" mode |
 | `core/hold-key.ts`, `core/scope.ts`, `core/anchor.ts` | "hold Alt" mode: when Alt counts as held, which text is in scope, keeping the line being read in place; see [reference/hold-mode.md](reference/hold-mode.md) |
@@ -27,8 +27,10 @@
 | `entrypoints/reading.ts`, `core/reading-loader.ts` | the reading core built as its own web-accessible file `reading.js`, and the loader Ruby and Tooltip call in `enable()` (and `prepare()`); the content script does not bundle the core ([ADR 11](adr/11-lazy-reading-core.md)) |
 | `public/icon/` | the extension's icon (`16`, `32`, `48`, `128` PNG), which WXT puts in the manifest's `icons`. A trial drawing (A1); the final one is made before the Store release |
 | `wxt.config.ts` | the manifest, and the fonts of the list put in the package: files, license and `chunks.json` in `fonts/<id>/` |
+| `public/_locales/` | the extension's name and description for Chrome, in `vi` and `en`; see [Two languages](#two-languages) |
 | `entrypoints/content.ts` | content script on `<all_urls>`: loads settings, applies them, re-applies on change; connects the Alt key to the controller |
 | `entrypoints/popup/` | vanilla popup built from the option lists in `utils/settings.ts`; writes settings and, in `zoom.ts`, zooms the tab; of the method options it shows only those of the chosen method |
+| `entrypoints/popup/text.ts`, `language.ts` | every word of the popup in Vietnamese and English, and which of the two is shown (the `language` key of storage) |
 | `entrypoints/popup/zoom.ts` | "Cỡ trang": Chrome's zoom of the active tab (`tabs.getZoom` / `setZoom`, no permission needed); see [Page zoom](#page-zoom) |
 | `test-pages/basic.html` | page with hard cases (polyphones, inputs, editable areas, code, dynamic content) for tests and by-hand checks |
 | `test-pages/tooltip.html` | page for Tooltip: hostile page CSS, form fields, code, a tall body to scroll |
@@ -47,6 +49,25 @@ with no messaging. Any settings change, even of one option, is a full disable th
 
 With `settings.holdAlt` on, step 3 ends with `prepare()` instead of `enable()`: the page stays untouched until Alt is held
 ([reference/hold-mode.md](reference/hold-mode.md)).
+
+## Two languages
+
+Vietnamese and English, in two places that do not follow the same choice:
+
+- **The extension's name, description and toolbar title** are Chrome's: `public/_locales/`, picked by Chrome's own
+  language. Vietnamese Chrome reads `vi`; every other language reads `en` (`default_locale`).
+- **The popup's words** are the table in `entrypoints/popup/text.ts`, because `i18n.getMessage` always follows Chrome and
+  the reader can choose: "Theo Chrome" (the default: Vietnamese when `i18n.getUILanguage()` is `vi`, else English),
+  Tiếng Việt or English. The English is the copy approved in #25. The options of `utils/settings.ts` and the fonts of
+  `fonts/registry.ts` are ids, and the table has their words by id; a font's own name is the same in every language.
+
+The choice is the key `language` of `storage.local`, outside `settings`: a change of `settings` runs the method again on
+every page, and a language is nothing to a page. Missing or unknown reads as "Theo Chrome".
+
+`index.html` holds no words and a hidden `<body>`: `main.ts` reads the choice, writes every word (`data-text` and
+`data-label` name the keys) with `<html lang>` and `<title>`, then shows the body, so the other language never flashes. A
+new choice writes the same words again in place. The content script does not import the table (`check:manifest`). The words
+of the Tooltip box on a page (Pinyin, Zhuyin, Hán Việt) are the renderer's and are not translated, nor are console messages.
 
 ## Page zoom
 
@@ -69,11 +90,11 @@ is stored, and the content script and the renderers know nothing about it.
 
 ## Tests
 
-- `tests/unit/` (Vitest): `normalize` with the conversion of old settings, `saveSettings`, the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-key.test.ts`), the list of fonts and what the build takes of them (`font-files.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
+- `tests/unit/` (Vitest): `normalize` with the conversion of old settings, `saveSettings`, the controller with slow fake renderers (no overlap, error recovery, press and release), the Alt key rules (`hold-key.test.ts`), the list of fonts and what the build takes of them (`font-files.test.ts`), the popup's language choice and words (`popup-language.test.ts`), `unicode-range`, `throttle`, `word`, `batch` and the ruby segments, and the reading core (`reading.test.ts`, with the polyphone fixture in `tests/fixtures/polyphones.json`; `zhuyin-tw.test.ts` for the Taiwan zhuyin).
 - `tests/e2e/` (Playwright): loads `.output/chrome-mv3` unpacked into headless Chromium (`channel: 'chromium'`),
   serves `test-pages/*.html` from a local server (`/csp.html` is the same page behind a strict CSP). The popup and switching
-  are in `switcher.spec.ts`, Đổi font in `font.spec.ts`, every font of the list in `fonts.spec.ts`, Ruby in `ruby.spec.ts` (drawing, copy and restore for sixteen combinations, the whole suite for four),
+  are in `switcher.spec.ts`, the two languages in `language.spec.ts` (the others run Chrome in Vietnamese: `launch()` in `fixtures.ts`), Đổi font in `font.spec.ts`, every font of the list in `fonts.spec.ts`, Ruby in `ruby.spec.ts` (drawing, copy and restore for sixteen combinations, the whole suite for four),
   its layout, line breaks and clerical script in `ruby-zhuyin.spec.ts`, the tooltip tests in `tooltip.spec.ts`, "hold Alt" mode for every method in
   `hold.spec.ts`, "Cỡ trang" in `zoom.spec.ts`; all but `ruby.spec.ts` save screenshots to `evidence/`. The extension id is computed from the unpacked path (see ADR 2), so the
   tests run the exact shipped manifest.
-- `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the packaged fonts against `fonts/registry.ts` (files, licenses, hashes, a row in `THIRD_PARTY_NOTICES.md`), and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.
+- `scripts/check-manifest.mjs`: permission and web-accessible-resources check on the built manifest, the packaged fonts against `fonts/registry.ts` (files, licenses, hashes, a row in `THIRD_PARTY_NOTICES.md`), the name and description in `_locales/`, no popup words in the content script, and byte budgets on the content script (the reading core must not be bundled into it) and on `reading.js` gzipped.
