@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Trang thử cỡ chữ</title>
+    <style>
+      body { margin: 0; padding: 8px; font: 16px serif; }
+      /* "#big": the page itself has text twice as big, as a comparison for a level of 200%. */
+      #px { font-size: 14px; line-height: 20px; }
+      #ratio { font-size: 1.25em; line-height: 1.5; }
+      #nest { font-size: 18px; }
+      #nest span { font-size: 80%; }
+      #nest em { font-size: inherit; }
+      a { font-size: 15px; }
+      button, input, textarea, select { font-size: 13px; }
+      #loud { font-size: 12px !important; }
+      /* A rule for every span of a paragraph, as many sites have: it reaches the wrappers Ruby adds. */
+      #styled span { font-size: 9px; }
+      #slow, #slow * { transition: all 2s; }
+      #slow { font-size: 16px; }
+      #fixed { width: 300px; height: 80px; overflow: hidden; border: 1px solid #999; font-size: 16px; }
+      img { display: block; }
+      #page p { width: 560px; }
+      html.big body { font-size: 32px; }
+      html.big h1 { font-size: 64px; }
+    </style>
+  </head>
+  <body>
+    <script>if (location.hash === '#big') document.documentElement.className = 'big';</script>
+    <h1 id="title">大標題</h1>
+    <p id="px">行長說這件事得好好想想。</p>
+    <p id="ratio">我們得到的結果還不夠。</p>
+    <div id="nest">外層的文字<span id="mid">中間的文字<em id="deep">最裡面的文字</em></span></div>
+    <p><a id="link" href="#px">連結的文字</a> <button id="button">按鈕</button> <input id="input" value="輸入框的文字" />
+      <select id="select"><option>選項</option></select> <input id="check" type="checkbox" /></p>
+    <textarea id="area">文字區域</textarea>
+    <p id="loud">固定大小的文字</p>
+    <p id="styled">段落裡的文字</p>
+    <div id="slow"><p id="slow-text">有動畫的文字</p></div>
+    <div id="fixed">固定框裡的文字</div>
+    <img id="picture" alt="" width="120" height="40" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" />
+    <svg width="200" height="30"><text id="drawing" x="0" y="20" font-size="14">圖裡的文字</text></svg>
+    <div id="wrapper"></div>
+    <div id="page">
+      <p>銀行的行長說：「這件事得好好想想，我們得到的結果還不夠。」他為了大家，一直為人民服務。</p>
+    </div>
+  </body>
+</html>

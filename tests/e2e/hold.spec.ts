@@ -592,3 +592,61 @@ test('AC11: inside a scrolling area, the area is scrolled to keep the line under
   await expect.poll(() => markerIds(page)).toEqual([]);
   expect(Math.abs((await lineAt(before.y)).scroll - line.scroll)).toBeLessThanOrEqual(5);
 });
+
+// "Cỡ chữ" at 200% (#27 AC9), against the same page whose own CSS has the text twice as big.
+const BIG_CSS = 'body { font-size: 32px !important; } input, textarea { font-size: 26.667px !important; }';
+
+for (const m of [FONT, PINYIN, RUBY_METHODS[1]!, TOOLTIP]) {
+  for (const scope of m === TOOLTIP ? (['screen'] as const) : (['screen', 'paragraph'] as const)) {
+    test(`[${m.name}] #27 AC9, ${scope}: at 200% the page is clean on release, and the line moves no more than on a page with big text`, async ({ openTestPage, openPopup }, testInfo) => {
+      const popup = await openPopup();
+
+      /** How far the line being read is from its start after each press and release. */
+      const drift = async (arm: 'level' | 'page') => {
+        const page = await openTestPage('/hold-alt.html');
+        const fontSize = () => page.locator('#article-1').evaluate((el) => getComputedStyle(el).fontSize);
+        if (arm === 'page') {
+          await popup.evaluate(() => (globalThis as unknown as { chrome: { storage: { local: { remove(k: string): Promise<void> } } } }).chrome.storage.local.remove('textSize:127.0.0.1'));
+          await page.addStyleTag({ content: BIG_CSS });
+        } else {
+          await popup.evaluate(() => (globalThis as unknown as { chrome: { storage: { local: { set(items: object): Promise<void> } } } }).chrome.storage.local.set({ 'textSize:127.0.0.1': 200 }));
+        }
+        await expect.poll(fontSize).toBe('32px');
+        await setUp(page, popup, m, scope);
+        const html = await bodyHtml(page);
+        const seen: number[] = [];
+        for (const top of [500, 709, 1187]) {
+          await page.evaluate((t) => scrollTo(0, t), top);
+          await page.waitForTimeout(150);
+          const line = await lineNearMiddle(page);
+          const point = scope === 'paragraph' ? line.along : line.near;
+          await page.mouse.move(point.x, point.y);
+          const char = [await charOffsetAt(page, point)];
+          const y = async () => (await charYs(page, char))[0]!;
+          const start = await y();
+          await page.keyboard.down('Alt');
+          if (m === TOOLTIP) await expect(box(page)).toBeVisible();
+          else await expect.poll(async () => (await markerIds(page)).length).toBeGreaterThan(1);
+          await page.waitForTimeout(300);
+          seen.push((await y()) - start);
+          await page.keyboard.up('Alt');
+          await expectClean(page, html);
+          expect(await fontSize()).toBe('32px');
+          await page.waitForTimeout(100);
+          seen.push((await y()) - start);
+        }
+        await page.close();
+        return seen;
+      };
+
+      const withPage = await drift('page');
+      await chooseMethod(popup, 'Tắt'); // the second arm starts as the first did
+      const withLevel = await drift('level');
+      const show = (seen: number[]) => seen.map((v) => v.toFixed(1)).join(', ');
+      const report = `#27 AC9 measured (${m.name}, ${scope}) — px after press/release; big text of the page: ${show(withPage)}; level 200%: ${show(withLevel)}`;
+      console.log(report);
+      testInfo.annotations.push({ type: 'AC9', description: report });
+      for (const [i, v] of withLevel.entries()) expect(Math.abs(v)).toBeLessThanOrEqual(Math.abs(withPage[i]!) + 2);
+    });
+  }
+}

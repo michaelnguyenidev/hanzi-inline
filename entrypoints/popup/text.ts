@@ -30,9 +30,8 @@ export interface PopupText {
   holdAlt: string;
   holdScopeLabel: string;
   holdScope: Record<HoldScope, string>;
-  zoom: string;
-  zoomRefused: string;
-  zoomUnreadable: string;
+  textSize: string;
+  textSizeRefused: string;
   language: string;
   followChrome: string;
 }
@@ -69,13 +68,12 @@ export const TEXT: Record<Lang, PopupText> = {
     holdAlt: 'Chỉ hiện khi giữ Alt',
     holdScopeLabel: 'Phạm vi khi giữ Alt',
     holdScope: { screen: 'Cả phần đang thấy trên màn hình', paragraph: 'Chỉ đoạn văn dưới con trỏ chuột' },
-    zoom: 'Cỡ trang',
-    zoomRefused: 'Trang này không đổi cỡ được.',
-    zoomUnreadable: 'Không đọc được cỡ của trang này.',
+    textSize: 'Cỡ chữ',
+    textSizeRefused: 'Trang này không đổi cỡ chữ được.',
     language: 'Ngôn ngữ',
     followChrome: 'Theo Chrome',
   },
-  // The English approved in #25: change it only with a new approval.
+  // The English approved in #25, and with #27 the two text size strings: change it only with a new approval.
   en: {
     name: 'Hanzi Inline',
     methods: 'Display method',
@@ -104,9 +102,8 @@ export const TEXT: Record<Lang, PopupText> = {
     holdAlt: 'Only while holding Alt/Option',
     holdScopeLabel: 'Area shown while holding',
     holdScope: { screen: 'Everything on screen', paragraph: 'Paragraph under the pointer' },
-    zoom: 'Page zoom',
-    zoomRefused: "This page can't be zoomed.",
-    zoomUnreadable: "Can't read this page's zoom level.",
+    textSize: 'Text size',
+    textSizeRefused: "Text size can't be changed on this page.",
     language: 'Language',
     followChrome: 'Follow Chrome',
   },

@@ -35,10 +35,10 @@ const words = (popup: Page) =>
     return found.filter(Boolean);
   });
 
-// The English of #25, as a reader meets it, top to bottom. Status lines and the zoom levels are tested apart.
+// The English of #25, as a reader meets it, top to bottom. Status lines and the text size levels are tested apart.
 const fonts = (use: 'ruby' | 'font') => fontsOf(use).map(({ id, label }) => `${label} – ${TEXT.en.fontKind[id]}`);
 const ENGLISH = {
-  legend: ['Display method', 'Font swap options', 'Ruby text options', 'Reading', 'Tooltip options', 'When to show', 'Page zoom', 'Language'],
+  legend: ['Display method', 'Font swap options', 'Ruby text options', 'Reading', 'Tooltip options', 'When to show', 'Text size', 'Language'],
   '#methods label': ['Off', 'Font swap', 'Ruby text', 'Tooltip'],
   '#ruby-reading label': ['Zhuyin on the right', 'Zhuyin above', 'Pinyin', 'None'],
   '#tooltip-rows label': ['Zhuyin', 'Pinyin', 'Hán Việt (Sino-Vietnamese)'],
@@ -57,7 +57,7 @@ async function expectEnglish(popup: Page) {
   await expect(popup.getByRole('heading', { level: 1 })).toHaveText('Hanzi Inline');
   await expect(popup).toHaveTitle('Hanzi Inline');
   expect(await htmlLang(popup)).toBe('en');
-  await expect(popup.locator('select[name="pageZoom"]')).toHaveAttribute('aria-label', 'Page zoom');
+  await expect(popup.locator('select[name="textSize"]')).toHaveAttribute('aria-label', 'Text size');
   await expect(language(popup)).toHaveAttribute('aria-label', 'Language');
   // Nothing was left behind: the only Vietnamese is the two names that stay.
   expect((await words(popup)).filter((w) => VIETNAMESE.test(w.replace(/Hán Việt|Tiếng Việt/g, '')))).toEqual([]);
@@ -104,6 +104,8 @@ for (const [chrome, lang] of [['vi', 'vi'], ['en', 'en'], ['ja', 'en']] as const
 
 test('AC3 + AC6: a chosen language rewrites the whole popup at once, and the popup keeps it when opened again', async ({ openPopup }) => {
   const popup = await openPopup();
+  // The popup is a tab of its own here, with no content script: its text size line comes a moment after the rest.
+  await expect(popup.locator('#text-size-status')).not.toBeEmpty();
   const vietnamese = await words(popup);
 
   await language(popup).selectOption('en');
@@ -138,35 +140,20 @@ test.describe('Chrome in English', () => {
 
 test('AC3: the status lines change language too', async ({ openTestPage, openPopup }) => {
   const page = await openTestPage();
-  await page.goto('chrome://version'); // Chrome does not zoom this page
+  await page.goto('chrome://version'); // the text size cannot be changed on this page
   const popup = await openPopup();
   await page.bringToFront(); // as under the toolbar popup: the "active tab" is the page
   await popup.reload();
-  const zoom = popup.locator('select[name="pageZoom"]');
-  await expect(zoom).toBeEnabled();
-  await zoom.selectOption('150');
   await method(popup, 'ruby').check();
   await popup.locator('input[name="rubyReading"][value="none"]').check();
   const ruby = popup.locator('#ruby-status');
-  const refused = popup.locator('#zoom-status');
+  const refused = popup.locator('#text-size-status');
   await expect(ruby).toHaveText('Chưa chọn gì để hiện: hãy chọn phiên âm, Hán Việt hoặc một font.');
-  await expect(refused).toHaveText('Trang này không đổi cỡ được.');
+  await expect(refused).toHaveText('Trang này không đổi cỡ chữ được.');
 
   await language(popup).selectOption('en');
   await expect(ruby).toHaveText('Nothing to show yet. Choose a reading, Hán Việt or a font.');
-  await expect(refused).toHaveText("This page can't be zoomed.");
-});
-
-test('AC3: a zoom that cannot be read is said in the chosen language', async ({ context, openPopup }) => {
-  await context.addInitScript(() => {
-    const { chrome } = globalThis as unknown as { chrome?: { tabs?: { getZoom(): Promise<number> } } };
-    if (chrome?.tabs) chrome.tabs.getZoom = () => Promise.reject(new Error('no zoom'));
-  });
-  const popup = await openPopup();
-  const status = popup.locator('#zoom-status');
-  await expect(status).toHaveText('Không đọc được cỡ của trang này.');
-  await language(popup).selectOption('en');
-  await expect(status).toHaveText("Can't read this page's zoom level.");
+  await expect(refused).toHaveText("Text size can't be changed on this page.");
 });
 
 test('AC4: changing the language runs no method again and changes no other choice', async ({ openTestPage, openPopup }) => {
